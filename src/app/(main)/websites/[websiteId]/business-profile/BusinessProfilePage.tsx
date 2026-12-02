@@ -9,7 +9,7 @@ import Link from '@/components/common/Link';
 import { LoadingPanel } from '@/components/common/LoadingPanel';
 import { Panel } from '@/components/common/Panel';
 import { useApi, useNavigation, useSearchConsoleQuery, useTimezone } from '@/components/hooks';
-import { ArrowUpRight, Download } from '@/components/icons';
+import { ArrowUpRight, ChevronDown, Download } from '@/components/icons';
 import type {
   BusinessProfileReport,
   BusinessProfileReportList,
@@ -69,18 +69,21 @@ export function BusinessProfilePage({ websiteId }: { websiteId: string }) {
             <Column gap="4">
               <label className={`${styles.field} ${styles.period}`} htmlFor={id}>
                 <span>{t('period')}</span>
-                <select
-                  id={id}
-                  className={styles.input}
-                  value={report.id}
-                  onChange={event => setSelectedId(event.currentTarget.value)}
-                >
-                  {reports.map(option => (
-                    <option key={option.id} value={option.id}>
-                      {formatPeriod(option)}
-                    </option>
-                  ))}
-                </select>
+                <span className={styles.periodControl}>
+                  <select
+                    id={id}
+                    className={`${styles.input} ${styles.periodSelect}`}
+                    value={report.id}
+                    onChange={event => setSelectedId(event.currentTarget.value)}
+                  >
+                    {reports.map(option => (
+                      <option key={option.id} value={option.id}>
+                        {formatPeriod(option)}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className={styles.periodIcon} size={16} aria-hidden="true" />
+                </span>
               </label>
               <ProfilePerformance report={report} />
               <SearchConsoleSummary

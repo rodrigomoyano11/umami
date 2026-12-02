@@ -50,6 +50,37 @@
   inline-size: min(100%, 23rem);
 }
 
+.periodControl {
+  position: relative;
+  display: block;
+}
+
+.periodSelect {
+  appearance: none;
+  padding-inline-end: 2.75rem;
+  text-overflow: ellipsis;
+}
+
+.periodIcon {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 0.875rem;
+  transform: translateY(-50%);
+  color: var(--zen-fg);
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .periodSelect {
+    appearance: auto;
+    padding-inline-end: 0.75rem;
+  }
+
+  .periodIcon {
+    display: none;
+  }
+}
+
 .metrics {
   gap: 0;
   margin: 0;
