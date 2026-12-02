@@ -1,21 +1,13 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { httpGet } from '@/lib/fetch';
+import type { SearchConsoleResponse } from '@/lib/search-console/schema';
+import { useApi } from '../useApi';
+import { useConfig } from '../useConfig';
 
-export type SearchConsoleDimension = 'query' | 'page' | 'country' | 'device' | 'date';
-
-export interface SearchConsoleRow {
-  key: string;
-  clicks: number;
-  impressions: number;
-  ctr: number;
-  position: number;
-}
-
-export interface SearchConsoleData {
-  dimension: SearchConsoleDimension;
-  rows: SearchConsoleRow[];
-}
+export type SearchConsoleData = SearchConsoleResponse;
+export type SearchConsoleDimension = SearchConsoleData['dimension'];
+export type SearchConsoleRow = SearchConsoleData['rows'][number];
 
 export interface SearchConsoleError extends Error {
   status?: number;
@@ -47,20 +39,22 @@ export function useSearchConsoleQuery(
   },
   options?: { enabled?: boolean },
 ) {
-  // Google reports whole days, so the range is sent as calendar dates in the viewer's timezone.
+  const { get } = useApi();
+  const cloudMode = useConfig()?.cloudMode;
+  // Use the selected calendar days. Search Console counts those days in Pacific time.
   const start = format(startDate, 'yyyy-MM-dd');
   const end = format(endDate, 'yyyy-MM-dd');
 
   return useQuery<SearchConsoleData, SearchConsoleError>({
     queryKey: ['search-console', { websiteId, start, end, dimension, limit }],
     queryFn: async () => {
-      const res = await httpGet(getQueryUrl(), {
-        websiteId,
-        startDate: start,
-        endDate: end,
-        dimension,
-        limit,
-      });
+      const query = { startDate: start, endDate: end, dimension, limit };
+
+      if (!cloudMode) {
+        return get(`/websites/${websiteId}/search-console`, query);
+      }
+
+      const res = await httpGet(getQueryUrl(), { websiteId, ...query });
 
       if (!res.ok) {
         const { message, code, status } = res.data?.error || {};

@@ -6,6 +6,7 @@ export type Config = {
   linksUrl?: string;
   pixelsUrl?: string;
   privateMode: boolean;
+  searchConsoleWebsiteId?: string;
   sessionDeletionEnabled: boolean;
   telemetryDisabled: boolean;
   trackerScriptName?: string;
@@ -23,6 +24,7 @@ export function getConfig(): Config {
     linksUrl: process.env.LINKS_URL,
     pixelsUrl: process.env.PIXELS_URL,
     privateMode: !!process.env.PRIVATE_MODE,
+    searchConsoleWebsiteId: process.env.GOOGLE_SEARCH_CONSOLE_WEBSITE_ID?.trim(),
     sessionDeletionEnabled: isRelationalOnly(),
     telemetryDisabled: !!process.env.DISABLE_TELEMETRY,
     trackerScriptName: process.env.TRACKER_SCRIPT_NAME,

@@ -78,19 +78,24 @@ function DimensionLabel({
   switch (dimension) {
     case 'page': {
       // Google reports full URLs; the path is what distinguishes pages within one website.
-      let path = value;
+      let url: URL | undefined;
       try {
-        const url = new URL(value);
-        path = `${url.pathname}${url.search}`;
+        url = new URL(value);
       } catch {}
+      const isWebUrl = url?.protocol === 'https:' || url?.protocol === 'http:';
 
       // The anchor is inline, so truncation needs a block that is bounded by the cell's width.
       return (
         <Row overflow="hidden" minWidth="0" width="100%">
           <Text truncate title={value} style={{ maxWidth: '100%' }}>
-            <a href={value} target="_blank" rel="noopener noreferrer">
-              {path}
-            </a>
+            {isWebUrl ? (
+              <a href={url.href} target="_blank" rel="noopener noreferrer">
+                {url.pathname}
+                {url.search}
+              </a>
+            ) : (
+              value
+            )}
           </Text>
         </Row>
       );

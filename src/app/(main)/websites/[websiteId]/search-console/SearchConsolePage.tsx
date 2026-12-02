@@ -10,6 +10,7 @@ import { LoadingPanel } from '@/components/common/LoadingPanel';
 import { Panel } from '@/components/common/Panel';
 import {
   type SearchConsoleError,
+  useConfig,
   useDateRange,
   useMessages,
   useSearchConsoleQuery,
@@ -222,8 +223,7 @@ function SearchConsoleMetrics({
 type SetupProblem = 'notConnected' | 'propertyNotSet' | 'reconnect';
 
 /**
- * Setup problems the customer fixes in Cloud settings, not by retrying. Anything else falls
- * through to the regular error display.
+ * Setup problems need a configuration change. Other errors use the regular error display.
  */
 function getSetupProblem(error?: SearchConsoleError | null): SetupProblem | null {
   switch (error?.code) {
@@ -240,17 +240,20 @@ function getSetupProblem(error?: SearchConsoleError | null): SetupProblem | null
 
 function SearchConsolePlaceholder({ problem }: { problem: SetupProblem }) {
   const t = useTranslations('searchConsole');
+  const cloudMode = useConfig()?.cloudMode;
 
   return (
     <Panel>
       <EmptyPlaceholder
         icon={<Search />}
         title={t(problem)}
-        description={t(`${problem}Description`)}
+        description={t(cloudMode ? `${problem}Description` : 'selfHostedConnectionDescription')}
       >
-        <Button variant="primary" onPress={() => window.open(INTEGRATIONS_URL, '_blank')}>
-          {t('manageIntegrations')}
-        </Button>
+        {cloudMode && (
+          <Button variant="primary" onPress={() => window.open(INTEGRATIONS_URL, '_blank')}>
+            {t('manageIntegrations')}
+          </Button>
+        )}
       </EmptyPlaceholder>
     </Panel>
   );

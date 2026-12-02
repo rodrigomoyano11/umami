@@ -3,7 +3,7 @@ type ApiUrlOptions = {
   basePath?: string;
 };
 
-const APP_ROUTE_PATTERNS: RegExp[] = [/^\/auth(\/|$)/];
+const APP_ROUTE_PATTERNS: RegExp[] = [/^\/auth(\/|$)/, /^\/websites\/[^/]+\/search-console\/?$/];
 
 function trimTrailingSlash(value: string) {
   return value.replace(/\/+$/, '');

@@ -7,6 +7,8 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
 const TRACKER_SCRIPT = '/script.js';
 const RECORDER_SCRIPT = '/recorder.js';
+const SEARCH_CONSOLE_API_PATH = '/websites/:websiteId/search-console';
+const API_PATH_EXCEPT_SEARCH_CONSOLE = '/:path((?!websites/[^/]+/search-console/?$).*)?';
 
 const isProd = process.env.NODE_ENV === 'production';
 const isVercel = Boolean(process.env.VERCEL);
@@ -85,10 +87,25 @@ const apiHeaders = [
   },
 ];
 
+const searchConsoleHeaders = [
+  {
+    key: 'Cache-Control',
+    value: 'private, no-store',
+  },
+  {
+    key: 'Cross-Origin-Resource-Policy',
+    value: 'same-origin',
+  },
+];
+
 const headers = [
   {
-    source: '/api/:path*',
+    source: `/api${API_PATH_EXCEPT_SEARCH_CONSOLE}`,
     headers: apiHeaders,
+  },
+  {
+    source: `/api${SEARCH_CONSOLE_API_PATH}`,
+    headers: searchConsoleHeaders,
   },
   {
     source: '/:path*',
@@ -133,8 +150,12 @@ if (isRelativeUrl(apiUrl)) {
 
   if (normalizedApiUrl !== '/' && normalizedApiUrl !== '/api') {
     headers.push({
-      source: `${normalizedApiUrl}/:path*`,
+      source: `${normalizedApiUrl}${API_PATH_EXCEPT_SEARCH_CONSOLE}`,
       headers: apiHeaders,
+    });
+    headers.push({
+      source: `${normalizedApiUrl}${SEARCH_CONSOLE_API_PATH}`,
+      headers: searchConsoleHeaders,
     });
 
     rewrites.push({

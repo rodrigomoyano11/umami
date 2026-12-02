@@ -53,6 +53,25 @@ The connection URL format:
 postgresql://username:mypassword@localhost:5432/mydb
 ```
 
+#### Google Search Console
+
+The self-hosted Searches report reads Google Search Console performance for one configured website.
+Enable the Search Console API in Google Cloud, create a dedicated service account, and add its email
+to the intended Search Console property as a **Restricted** user.
+
+Set these variables on the Umami server:
+
+| Variable | Value |
+| --- | --- |
+| `GOOGLE_SEARCH_CONSOLE_WEBSITE_ID` | The Umami website ID for the property. |
+| `GOOGLE_SEARCH_CONSOLE_PROPERTY` | The exact Search Console property identifier, such as `sc-domain:example.com` or `https://example.com/`. |
+| `GOOGLE_SEARCH_CONSOLE_SERVICE_ACCOUNT` | The contents of the Google Cloud service account JSON key, stored as a server secret. |
+
+On Vercel, set the credential as a Production secret and redeploy. Sign in and open
+**Traffic → Searches** for the configured website to verify clicks and impressions against
+Search Console for a finalized date range. The report requests the `webmasters.readonly` scope,
+and its dates represent complete days in Pacific time.
+
 ### Build the Application
 
 ```bash

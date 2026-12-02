@@ -1,14 +1,15 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { getConfig } from '@/lib/config';
 import { SearchConsolePage } from './SearchConsolePage';
 
 export default async function Page({ params }: { params: Promise<{ websiteId: string }> }) {
-  // Google Search Console is a Cloud integration.
-  if (!process.env.cloudMode) {
+  const { websiteId } = await params;
+  const { cloudMode, searchConsoleWebsiteId } = getConfig();
+
+  if (!cloudMode && searchConsoleWebsiteId !== websiteId) {
     notFound();
   }
-
-  const { websiteId } = await params;
 
   return <SearchConsolePage websiteId={websiteId} />;
 }

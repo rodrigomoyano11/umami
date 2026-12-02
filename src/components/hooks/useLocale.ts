@@ -36,6 +36,7 @@ export function useLocale() {
       },
       errorTracking: { ...enUS.errorTracking, ...data.errorTracking },
       googleAds: { ...enUS.googleAds, ...data.googleAds },
+      searchConsole: { ...enUS.searchConsole, ...data.searchConsole },
     };
   }
 

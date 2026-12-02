@@ -20,14 +20,18 @@ import { useNavigation } from './useNavigation';
 
 export function useWebsiteNavItems(websiteId: string) {
   const { t, labels } = useMessages();
-  const { pathname, renderUrl } = useNavigation();
+  const {
+    pathname,
+    query: { date },
+    renderUrl,
+  } = useNavigation();
   const config = useConfig();
   const resetParams = {
     search: undefined,
     page: undefined,
   };
 
-  const renderPath = (path: string) =>
+  const renderPath = (path: string, defaultDate?: string) =>
     renderUrl(`/websites/${websiteId}${path}`, {
       ...resetParams,
       event: undefined,
@@ -35,6 +39,7 @@ export function useWebsiteNavItems(websiteId: string) {
       view: undefined,
       unit: undefined,
       excludeBounce: undefined,
+      ...(!date && defaultDate ? { date: defaultDate } : {}),
     });
 
   const items = [
@@ -71,14 +76,13 @@ export function useWebsiteNavItems(websiteId: string) {
           icon: <Sheet />,
           path: renderPath('/breakdown'),
         },
-        // Google Search Console is a Cloud integration.
-        ...(config?.cloudMode
+        ...(config?.cloudMode || config?.searchConsoleWebsiteId === websiteId
           ? [
               {
                 id: 'search-console',
                 label: t('searchConsole.searches'),
                 icon: <Search />,
-                path: renderPath('/search-console'),
+                path: renderPath('/search-console', config?.cloudMode ? undefined : '30day'),
               },
             ]
           : []),

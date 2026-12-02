@@ -20,6 +20,15 @@ describe('getApiUrl', () => {
     ).toBe('/analytics/api/auth/verify');
   });
 
+  test('keeps the self-hosted Search Console report on the local api path', () => {
+    expect(
+      getApiUrl('/websites/site-id/search-console', {
+        apiUrl: 'https://gateway-eu.umami.dev/api',
+        basePath: '/analytics',
+      }),
+    ).toBe('/analytics/api/websites/site-id/search-console');
+  });
+
   test('uses a relative API_URL under the base path', () => {
     expect(
       getApiUrl('/websites', {

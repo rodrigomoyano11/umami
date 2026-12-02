@@ -611,6 +611,7 @@
     "propertyNotSetDescription": "Your Google Search Console connection does not have a property selected for this website.",
     "reconnect": "Reconnect Google Search Console",
     "reconnectDescription": "Google rejected the connection. Reconnect it to continue reading search data.",
+    "selfHostedConnectionDescription": "Ask your Umami administrator to check the read-only credentials and Search Console property configured for this website.",
     "manageIntegrations": "Manage integrations"
   },
   "googleAds": {
