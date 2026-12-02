@@ -35,6 +35,23 @@ export function SearchConsoleHourlyChart({
     [cutoff, data.rows],
   );
   const hasProvisionalHours = hours.some(({ provisional }) => provisional);
+  const plotHours = useMemo(
+    () =>
+      hours.flatMap((hour, index) => {
+        const previous = hours[index - 1];
+
+        if (previous && hour.time - previous.time > HOUR) {
+          // A null point breaks the plotted line without creating a row in the data table.
+          return [
+            { time: previous.time + HOUR, clicks: null, impressions: null, provisional: false },
+            hour,
+          ];
+        }
+
+        return [hour];
+      }),
+    [hours],
+  );
   const series = useMemo(
     () => [
       { key: 'clicks' as const, label: t('clicks'), color: axisColor },
@@ -42,24 +59,25 @@ export function SearchConsoleHourlyChart({
     ],
     [axisColor, colors, t],
   );
-  const chartData: ChartData<'line', { x: number; y: number }[]> = useMemo(
+  const chartData: ChartData<'line', { x: number; y: number | null }[]> = useMemo(
     () => ({
       datasets: series.map(({ key, label, color }) => ({
         label,
-        data: hours.map(hour => ({ x: hour.time, y: hour[key] })),
+        data: plotHours.map(hour => ({ x: hour.time, y: hour[key] })),
         borderColor: color,
         backgroundColor: color,
         borderWidth: 2,
-        pointRadius: hours.map(({ provisional }) => (provisional ? 4 : 3)),
-        pointStyle: hours.map(({ provisional }) => (provisional ? 'rectRot' : 'circle')),
+        pointRadius: plotHours.map(({ provisional }) => (provisional ? 4 : 3)),
+        pointStyle: plotHours.map(({ provisional }) => (provisional ? 'rectRot' : 'circle')),
         pointHitRadius: 8,
-        spanGaps: HOUR,
+        spanGaps: false,
         segment: {
-          borderDash: ({ p1DataIndex }) => (hours[p1DataIndex]?.provisional ? [5, 4] : undefined),
+          borderDash: ({ p1DataIndex }) =>
+            plotHours[p1DataIndex]?.provisional ? [5, 4] : undefined,
         },
       })),
     }),
-    [hours, series],
+    [plotHours, series],
   );
   const formatHour = useCallback(
     (time: number) =>
@@ -84,7 +102,7 @@ export function SearchConsoleHourlyChart({
         tooltip: {
           callbacks: {
             title: items => {
-              const hour = hours[items[0]?.dataIndex];
+              const hour = plotHours[items[0]?.dataIndex];
 
               if (!hour) return '';
 
@@ -124,7 +142,7 @@ export function SearchConsoleHourlyChart({
         },
       },
     };
-  }, [axisColor, colors, formatHour, hours, intl, t, timezone]);
+  }, [axisColor, colors, formatHour, hours, intl, plotHours, t, timezone]);
 
   return (
     <Column gap="4">
