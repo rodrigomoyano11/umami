@@ -599,6 +599,8 @@
     "searches": "Búsquedas",
     "provisionalData": "Datos provisionales",
     "todayNoData": "Todavía no hay datos de Google para hoy.",
+    "latestGoogleDataHour": "Última hora con datos de Google · <time>{dateTime}</time>",
+    "googleHourlyDataUnavailable": "Google todavía no informó una hora con datos.",
     "queries": "Consultas",
     "query": "Consulta",
     "pages": "Páginas",

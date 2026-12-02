@@ -57,7 +57,8 @@ export function useSearchConsoleQuery(
   const config = useConfig();
   const cloudMode = config?.cloudMode;
   const autoRefresh = !cloudMode && config?.searchConsoleWebsiteId === websiteId;
-  const dataState = autoRefresh && includePreliminary ? 'all' : 'final';
+  const preliminary = autoRefresh && includePreliminary;
+  const dataState = preliminary ? (dimension === 'hour' ? 'hourly_all' : 'all') : 'final';
   // Use the selected calendar days. Search Console counts those days in Pacific time.
   const start = format(startDate, 'yyyy-MM-dd');
   const end = format(endDate, 'yyyy-MM-dd');
@@ -75,7 +76,7 @@ export function useSearchConsoleQuery(
         if (!cloudMode) {
           return get(
             `/websites/${websiteId}/search-console`,
-            dataState === 'all' ? { ...query, dataState } : query,
+            dataState === 'final' ? query : { ...query, dataState },
           );
         }
 
@@ -89,10 +90,12 @@ export function useSearchConsoleQuery(
 
         return res.data;
       },
-      enabled: !!websiteId && (options?.enabled ?? true),
+      enabled: !!websiteId && (dimension !== 'hour' || preliminary) && (options?.enabled ?? true),
       // Never display another date or data state while loading today's preliminary results.
       placeholderData: (data, previousQuery) =>
-        dataState === 'all' || previousQuery?.queryKey[1].dataState === 'all' ? undefined : data,
+        dataState === 'final' && previousQuery?.queryKey[1].dataState === 'final'
+          ? data
+          : undefined,
       retry: false,
       staleTime: REFRESH_INTERVAL,
       refetchInterval: ({ state }) =>

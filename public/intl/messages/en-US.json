@@ -599,6 +599,8 @@
     "searches": "Searches",
     "provisionalData": "Provisional data",
     "todayNoData": "No Google data is available for today yet.",
+    "latestGoogleDataHour": "Latest hour with Google data · <time>{dateTime}</time>",
+    "googleHourlyDataUnavailable": "Google's hourly data is unavailable.",
     "queries": "Queries",
     "query": "Query",
     "pages": "Pages",

@@ -2511,7 +2511,7 @@ export interface paths {
     };
     /**
      * Get Google Search Console metrics
-     * @description Returns finalized metrics by default. A single-day query can include preliminary metrics.
+     * @description Returns finalized metrics by default. A single-day query can include preliminary or hourly metrics.
      */
     get: operations['getWebsiteSearchConsole'];
     put?: never;
@@ -20815,9 +20815,9 @@ export interface operations {
   getWebsiteSearchConsole: {
     parameters: {
       query: {
-        /** @description Use all to include preliminary data for a single calendar day. */
-        dataState?: 'final' | 'all';
-        dimension: 'date' | 'query' | 'page' | 'country' | 'device';
+        /** @description Use all for preliminary data or hourly_all with the hour dimension, each for a single calendar day. */
+        dataState?: 'final' | 'all' | 'hourly_all';
+        dimension: 'date' | 'hour' | 'query' | 'page' | 'country' | 'device';
         /** @description End of the date range as an ISO 8601 date or date-time. */
         endDate: string;
         /** @description Maximum number of rows to return. */
@@ -20842,7 +20842,7 @@ export interface operations {
         content: {
           'application/json': {
             /** @enum {string} */
-            dimension: 'date' | 'query' | 'page' | 'country' | 'device';
+            dimension: 'date' | 'hour' | 'query' | 'page' | 'country' | 'device';
             /**
              * Format: date
              * @description First incomplete date in Pacific time when Google returns preliminary daily data.
@@ -20852,6 +20852,7 @@ export interface operations {
               clicks: number;
               ctr: number;
               impressions: number;
+              /** @description Dimension value. An hour is an ISO-8601 date-time with its original offset. */
               key: string;
               position: number;
             }[];

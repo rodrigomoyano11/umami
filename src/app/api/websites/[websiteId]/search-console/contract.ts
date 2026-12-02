@@ -19,7 +19,7 @@ export const operations = [
       operationId: 'getWebsiteSearchConsole',
       summary: 'Get Google Search Console metrics',
       description:
-        'Returns finalized metrics by default. A single-day query can include preliminary metrics.',
+        'Returns finalized metrics by default. A single-day query can include preliminary or hourly metrics.',
       tags: ['Websites'],
       requestParams: {
         path: websiteIdPathSchema,

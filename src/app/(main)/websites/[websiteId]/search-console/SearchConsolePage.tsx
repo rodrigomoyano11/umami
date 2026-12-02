@@ -1,8 +1,19 @@
 'use client';
-import { Button, Column, Heading, Loading, Tab, TabList, TabPanel, Tabs } from '@umami/react-zen';
+import {
+  Button,
+  Column,
+  Heading,
+  Loading,
+  Row,
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
+  Text,
+} from '@umami/react-zen';
 import { format } from 'date-fns';
 import { formatInTimeZone } from 'date-fns-tz';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { WebsiteControls } from '@/app/(main)/websites/[websiteId]/WebsiteControls';
 import { Badge } from '@/components/common/Badge';
@@ -70,6 +81,7 @@ function UpgradePlaceholder() {
 
 function SearchConsoleReport({ websiteId }: { websiteId: string }) {
   const t = useTranslations('searchConsole');
+  const intl = useFormatter();
   const { t: tm, labels } = useMessages();
   const { timezone } = useTimezone();
   const config = useConfig();
@@ -103,6 +115,10 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
     dimension: 'date',
     limit: 1000,
   });
+  const hourly = useSearchConsoleQuery(
+    { websiteId, ...range, dimension: 'hour', limit: 25 },
+    { enabled: includePreliminary },
+  );
   const todayData = includePreliminary && !daily.error ? daily.data : undefined;
   const todayIsEmpty = todayData?.rows.length === 0;
   const incompleteFrom = todayData?.firstIncompleteDate ?? startDay;
@@ -111,6 +127,29 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
     ? t('todayNoData')
     : hasProvisionalData
       ? t('provisionalData')
+      : null;
+  const latestHour = hourly.data?.rows.reduce((latest, row) => {
+    const hour = Date.parse(row.key);
+    return (row.impressions > 0 || row.clicks > 0) && hour > latest ? hour : latest;
+  }, -Infinity);
+  const latestHourDate =
+    todayData?.rows.length && latestHour !== undefined && Number.isFinite(latestHour)
+      ? new Date(latestHour)
+      : undefined;
+  const hourStatus = latestHourDate
+    ? t.rich('latestGoogleDataHour', {
+        time: chunks => <time dateTime={latestHourDate.toISOString()}>{chunks}</time>,
+        dateTime: intl.dateTime(latestHourDate, {
+          timeZone: timezone,
+          month: 'short',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+          timeZoneName: 'short',
+        }),
+      })
+    : todayData?.rows.length && (hourly.data || hourly.error)
+      ? t('googleHourlyDataUnavailable')
       : null;
 
   const setupProblem = getSetupProblem(daily.error);
@@ -124,10 +163,10 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
 
   return (
     <Column gap>
-      <Column gap={todayStatus ? '2' : undefined}>
+      <Column gap={todayStatus || hourStatus ? '2' : undefined}>
         <WebsiteControls websiteId={websiteId} allowFilter={false} />
         {includePreliminary && (
-          <div role="status">
+          <Row role="status" alignItems="center" gap="2" wrap="wrap">
             {hasProvisionalData ? (
               <Badge variant="gray" dot={false}>
                 {todayStatus}
@@ -135,7 +174,12 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
             ) : (
               todayStatus
             )}
-          </div>
+            {hourStatus && (
+              <Text color="muted" size="sm">
+                {hourStatus}
+              </Text>
+            )}
+          </Row>
         )}
       </Column>
       {placeholder ||

@@ -20,6 +20,8 @@ const tokenSchema = z.object({
   expires_in: z.number().positive(),
 });
 
+const hourKeySchema = z.iso.datetime({ offset: true });
+
 const googleResponseSchema = z.object({
   rows: z
     .array(
@@ -115,9 +117,9 @@ export async function querySearchConsole(
       body: JSON.stringify({
         startDate,
         endDate,
-        dimensions: [dimension],
+        dimensions: [dimension === 'hour' ? 'HOUR' : dimension],
         rowLimit: limit,
-        dataState,
+        dataState: dataState === 'hourly_all' ? 'HOURLY_ALL' : dataState,
       }),
       redirect: 'error',
       cache: 'no-store',
@@ -140,10 +142,14 @@ export async function querySearchConsole(
   const { rows, metadata } = googleResponseSchema.parse(await response.json());
   const firstIncompleteDate =
     dataState === 'all' && dimension === 'date' ? metadata?.first_incomplete_date : undefined;
+  const validRows =
+    dimension === 'hour'
+      ? rows.filter(({ keys: [key] }) => hourKeySchema.safeParse(key).success)
+      : rows;
 
   return {
     dimension,
-    rows: rows.map(({ keys: [key], ...metrics }) => ({ key, ...metrics })),
+    rows: validRows.map(({ keys: [key], ...metrics }) => ({ key, ...metrics })),
     ...(firstIncompleteDate ? { firstIncompleteDate } : {}),
   };
 }

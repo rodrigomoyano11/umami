@@ -177,6 +177,61 @@ describe('Search Console API', () => {
     },
   );
 
+  it('returns valid hourly rows with their original offsets', async () => {
+    const date = '2026-11-01';
+    const firstHour = `${date}T01:00:00-07:00`;
+    const repeatedHour = `${date}T01:00:00-08:00`;
+    mockGoogleRows({
+      rows: [
+        { keys: [firstHour], ...row },
+        { keys: [repeatedHour], ...row },
+        { keys: [date], ...row },
+        { keys: [`${date}T02:00:00`], ...row },
+      ],
+      metadata: { first_incomplete_hour: repeatedHour },
+    });
+
+    const response = await request(WEBSITE_ID, {
+      startDate: date,
+      endDate: date,
+      dimension: 'hour',
+      dataState: 'hourly_all',
+    });
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      dimension: 'hour',
+      rows: [
+        { key: firstHour, ...row },
+        { key: repeatedHour, ...row },
+      ],
+    });
+    expect(googleFetch).toHaveBeenNthCalledWith(
+      2,
+      QUERY_URL,
+      expect.objectContaining({
+        body: JSON.stringify({
+          startDate: date,
+          endDate: date,
+          dimensions: ['HOUR'],
+          rowLimit: 1000,
+          dataState: 'HOURLY_ALL',
+        }),
+      }),
+    );
+  });
+
+  it('returns empty hourly results when Google has no rows', async () => {
+    mockGoogleRows({});
+
+    const response = await request(WEBSITE_ID, {
+      startDate: query.endDate,
+      dimension: 'hour',
+      dataState: 'hourly_all',
+    });
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ dimension: 'hour', rows: [] });
+  });
+
   it('reuses a token and refreshes shortly before expiry', async () => {
     const now = Date.now();
     const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
@@ -226,7 +281,10 @@ describe('Search Console API', () => {
     { endDate: '2026-10-31' },
     { limit: '1001' },
     { dimension: 'unrecognized' },
-    { dataState: 'hourly_all' },
+    { startDate: query.endDate, dataState: 'hourly_all' },
+    { startDate: query.endDate, dimension: 'hour' },
+    { startDate: query.endDate, dimension: 'hour', dataState: 'all' },
+    { dimension: 'hour', dataState: 'hourly_all' },
     { dataState: 'all' },
   ])('rejects invalid query %o', async overrides => {
     expect((await request(WEBSITE_ID, overrides)).status).toBe(400);
