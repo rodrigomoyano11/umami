@@ -20,9 +20,11 @@ export function SearchConsoleHourlyChart({
   const intl = useFormatter();
   const { theme } = useTheme();
   const captionId = useId();
+  const statusId = useId();
   const { colors } = useMemo(() => getThemeColors(theme), [theme]);
   const axisColor = theme === 'dark' ? '#a3a3a3' : '#525252';
   const cutoff = Date.parse(data.firstIncompleteHour ?? '');
+  const hasHourStatus = Number.isFinite(cutoff);
   const hours = useMemo(
     () =>
       data.rows
@@ -35,6 +37,11 @@ export function SearchConsoleHourlyChart({
     [cutoff, data.rows],
   );
   const hasProvisionalHours = hours.some(({ provisional }) => provisional);
+  const chartDescriptionId = !hasHourStatus
+    ? statusId
+    : hasProvisionalHours
+      ? captionId
+      : undefined;
   const plotHours = useMemo(
     () =>
       hours.flatMap((hour, index) => {
@@ -146,17 +153,22 @@ export function SearchConsoleHourlyChart({
 
   return (
     <Column gap="4">
-      <Chart
-        role="img"
-        aria-label={t('hourlyChartLabel')}
-        aria-describedby={hasProvisionalHours ? captionId : undefined}
-        type="line"
-        chartData={chartData}
-        chartOptions={chartOptions}
-        updateMode="none"
-        showLegend={false}
-        className={styles.plot}
-      />
+      <Column gap={hasHourStatus ? undefined : '2'}>
+        <div id={statusId} role="status">
+          {!hasHourStatus && <Text size="sm">{t('hourlyStatusNotReportedNotice')}</Text>}
+        </div>
+        <Chart
+          role="img"
+          aria-label={t('hourlyChartLabel')}
+          aria-describedby={chartDescriptionId}
+          type="line"
+          chartData={chartData}
+          chartOptions={chartOptions}
+          updateMode="none"
+          showLegend={false}
+          className={styles.plot}
+        />
+      </Column>
       <Row gap="4" wrap="wrap" justifyContent="center" alignItems="center">
         {series.map(({ key, label, color }) => (
           <StatusLight key={key} color={color}>
@@ -190,7 +202,7 @@ export function SearchConsoleHourlyChart({
                 <td>{intl.number(impressions)}</td>
                 <td>
                   {t(
-                    Number.isFinite(cutoff)
+                    hasHourStatus
                       ? provisional
                         ? 'provisionalHour'
                         : 'finalHour'
