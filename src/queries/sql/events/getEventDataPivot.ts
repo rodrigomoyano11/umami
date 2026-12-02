@@ -62,6 +62,8 @@ async function relationalQuery(
       array_agg(
         coalesce(
           case when event_data.data_type = 1 then event_data.string_value end,
+          case when event_data.data_type = 2 and event_data.data_key = 'guest_count'
+            then regexp_replace(cast(event_data.number_value as varchar), '[.]0+$', '') end,
           case when event_data.data_type = 2 then cast(event_data.number_value as varchar) end,
           case when event_data.data_type = 3 then event_data.string_value end,
           case when event_data.data_type = 4 then ${getDateStringSQL('event_data.date_value', 'second', timezone)} end,
