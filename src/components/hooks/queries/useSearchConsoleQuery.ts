@@ -14,6 +14,18 @@ export interface SearchConsoleError extends Error {
   code?: string;
 }
 
+const REFRESH_INTERVAL = 5 * 60 * 1000;
+
+function canRefresh(error: SearchConsoleError | null) {
+  if (error?.code === 'not_connected' || error?.code === 'authentication') {
+    return false;
+  }
+
+  const status = error?.status;
+
+  return status === undefined || status === 408 || status === 429 || status >= 500;
+}
+
 // Search Console is a Cloud integration: the data is read live from Google by the Cloud app,
 // which serves the dashboard on the same origin and authenticates the request with its session.
 function getQueryUrl() {
@@ -40,12 +52,14 @@ export function useSearchConsoleQuery(
   options?: { enabled?: boolean },
 ) {
   const { get } = useApi();
-  const cloudMode = useConfig()?.cloudMode;
+  const config = useConfig();
+  const cloudMode = config?.cloudMode;
+  const autoRefresh = !cloudMode && config?.searchConsoleWebsiteId === websiteId;
   // Use the selected calendar days. Search Console counts those days in Pacific time.
   const start = format(startDate, 'yyyy-MM-dd');
   const end = format(endDate, 'yyyy-MM-dd');
 
-  return useQuery<SearchConsoleData, SearchConsoleError>({
+  const query = useQuery<SearchConsoleData, SearchConsoleError>({
     queryKey: ['search-console', { websiteId, start, end, dimension, limit }],
     queryFn: async () => {
       const query = { startDate: start, endDate: end, dimension, limit };
@@ -66,8 +80,20 @@ export function useSearchConsoleQuery(
     },
     enabled: !!websiteId && (options?.enabled ?? true),
     placeholderData: keepPreviousData,
-    // Errors such as a missing connection are not transient; do not hammer Google on retry.
     retry: false,
-    staleTime: 5 * 60 * 1000,
+    staleTime: REFRESH_INTERVAL,
+    refetchInterval: ({ state }) =>
+      autoRefresh && canRefresh(state.error) ? REFRESH_INTERVAL : false,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: ({ state }) => autoRefresh && canRefresh(state.error),
+    refetchOnReconnect: ({ state }) => !autoRefresh || canRefresh(state.error),
   });
+
+  return {
+    data: query.data,
+    isLoading: query.isLoading,
+    isRefreshing: autoRefresh && query.isRefetching,
+    // Keep the last successful results through a temporary outage during a refresh.
+    error: autoRefresh && query.isRefetchError && canRefresh(query.error) ? null : query.error,
+  };
 }

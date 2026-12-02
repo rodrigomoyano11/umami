@@ -75,8 +75,8 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
 
   // Google reports whole days, so the page works in calendar days. useDateRange returns new
   // Date objects on every render (and relative ranges move with the clock), so keying the
-  // dates on the day keeps the chart from redrawing on unrelated re-renders, such as the
-  // subscription refetch that runs when the window regains focus.
+  // dates on the day keeps the chart from redrawing on unrelated re-renders. Observe the
+  // refresh state so a relative range advances at midnight even if Google returns identical rows.
   const startDay = format(rangeStart, 'yyyy-MM-dd');
   const endDay = format(rangeEnd, 'yyyy-MM-dd');
   const startDate = useMemo(() => new Date(`${startDay}T00:00:00`), [startDay]);
@@ -113,7 +113,7 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
           >
             {daily.data && <SearchConsoleMetrics rows={daily.data.rows} />}
           </LoadingPanel>
-          <Panel>
+          <Panel aria-busy={daily.isRefreshing || undefined}>
             <LoadingPanel
               data={daily.data}
               isLoading={daily.isLoading}
