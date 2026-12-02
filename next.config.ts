@@ -7,8 +7,9 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
 const TRACKER_SCRIPT = '/script.js';
 const RECORDER_SCRIPT = '/recorder.js';
-const SEARCH_CONSOLE_API_PATH = '/websites/:websiteId/search-console';
-const API_PATH_EXCEPT_SEARCH_CONSOLE = '/:path((?!websites/[^/]+/search-console/?$).*)?';
+const PRIVATE_REPORTS = 'search-console|business-profile';
+const PRIVATE_REPORT_API_PATH = `/websites/:websiteId/:report(${PRIVATE_REPORTS})`;
+const API_PATH_EXCEPT_PRIVATE_REPORTS = `/:path((?!websites/[^/]+/(?:${PRIVATE_REPORTS})/?$).*)?`;
 
 const isProd = process.env.NODE_ENV === 'production';
 const isVercel = Boolean(process.env.VERCEL);
@@ -87,7 +88,7 @@ const apiHeaders = [
   },
 ];
 
-const searchConsoleHeaders = [
+const privateReportHeaders = [
   {
     key: 'Cache-Control',
     value: 'private, no-store',
@@ -100,12 +101,12 @@ const searchConsoleHeaders = [
 
 const headers = [
   {
-    source: `/api${API_PATH_EXCEPT_SEARCH_CONSOLE}`,
+    source: `/api${API_PATH_EXCEPT_PRIVATE_REPORTS}`,
     headers: apiHeaders,
   },
   {
-    source: `/api${SEARCH_CONSOLE_API_PATH}`,
-    headers: searchConsoleHeaders,
+    source: `/api${PRIVATE_REPORT_API_PATH}`,
+    headers: privateReportHeaders,
   },
   {
     source: '/:path*',
@@ -150,12 +151,12 @@ if (isRelativeUrl(apiUrl)) {
 
   if (normalizedApiUrl !== '/' && normalizedApiUrl !== '/api') {
     headers.push({
-      source: `${normalizedApiUrl}${API_PATH_EXCEPT_SEARCH_CONSOLE}`,
+      source: `${normalizedApiUrl}${API_PATH_EXCEPT_PRIVATE_REPORTS}`,
       headers: apiHeaders,
     });
     headers.push({
-      source: `${normalizedApiUrl}${SEARCH_CONSOLE_API_PATH}`,
-      headers: searchConsoleHeaders,
+      source: `${normalizedApiUrl}${PRIVATE_REPORT_API_PATH}`,
+      headers: privateReportHeaders,
     });
 
     rewrites.push({

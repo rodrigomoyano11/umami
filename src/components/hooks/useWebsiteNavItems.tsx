@@ -5,6 +5,7 @@ import {
   Clock,
   Eye,
   Flame,
+  MapPin,
   Megaphone,
   Search,
   Sheet,
@@ -83,6 +84,16 @@ export function useWebsiteNavItems(websiteId: string) {
                 label: t('searchConsole.searches'),
                 icon: <Search />,
                 path: renderPath('/search-console', config?.cloudMode ? undefined : '30day'),
+              },
+            ]
+          : []),
+        ...(!config?.cloudMode && config?.searchConsoleWebsiteId === websiteId
+          ? [
+              {
+                id: 'business-profile',
+                label: t('businessProfile.nav'),
+                icon: <MapPin />,
+                path: renderPath('/business-profile'),
               },
             ]
           : []),

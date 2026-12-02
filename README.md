@@ -74,6 +74,18 @@ Search Console for a finalized date range. The report requests the `webmasters.r
 zone and marks the provisional hours identified by Google. It also shows the latest hour
 for which Google returned impressions or clicks.
 
+#### Google Business Profile
+
+For the configured self-hosted website, open **Traffic → Business Profile** to import a
+Google Business Profile Performance CSV for one location. Choose the dates shown on Google's
+export. The report stores period totals and updates the saved report if the same period is
+imported again. Website editors can import files and signed-in website viewers can read
+the report.
+
+The report shows finalized Search Console metrics for the same calendar dates and links to
+the full Searches report. Business Profile metrics cover visibility and actions for the
+listing, and Search Console metrics cover appearances and clicks for the website in Google Search.
+
 ### Build the Application
 
 ```bash

@@ -35,6 +35,7 @@ export function useLocale() {
         ...data.label,
       },
       errorTracking: { ...enUS.errorTracking, ...data.errorTracking },
+      businessProfile: { ...enUS.businessProfile, ...data.businessProfile },
       googleAds: { ...enUS.googleAds, ...data.googleAds },
       searchConsole: { ...enUS.searchConsole, ...data.searchConsole },
     };

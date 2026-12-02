@@ -110,18 +110,19 @@ model Website {
   recorderEnabled Boolean @default(false) @map("recorder_enabled")
   replayConfig    Json?   @map("replay_config")
 
-  user                User?                @relation("user", fields: [userId], references: [id])
-  createUser          User?                @relation("createUser", fields: [createdBy], references: [id])
-  team                Team?                @relation(fields: [teamId], references: [id])
-  annotations         Annotation[]
-  eventData           EventData[]
-  reports             Report[]
-  revenue             Revenue[]
-  segments            Segment[]
-  sessionData         SessionData[]
-  sessionReplays      SessionReplay[]
-  sessionReplaysSaved SessionReplaySaved[]
-  heatmapEvents       HeatmapEvent[]
+  user                   User?                   @relation("user", fields: [userId], references: [id])
+  createUser             User?                   @relation("createUser", fields: [createdBy], references: [id])
+  team                   Team?                   @relation(fields: [teamId], references: [id])
+  annotations            Annotation[]
+  businessProfileReports BusinessProfileReport[]
+  eventData              EventData[]
+  reports                Report[]
+  revenue                Revenue[]
+  segments               Segment[]
+  sessionData            SessionData[]
+  sessionReplays         SessionReplay[]
+  sessionReplaysSaved    SessionReplaySaved[]
+  heatmapEvents          HeatmapEvent[]
 
   @@index([userId])
   @@index([teamId])
@@ -284,6 +285,21 @@ model Report {
   @@index([type])
   @@index([name])
   @@map("report")
+}
+
+model BusinessProfileReport {
+  id           String   @id @default(uuid()) @map("business_profile_report_id") @db.Uuid
+  websiteId    String   @map("website_id") @db.Uuid
+  businessName String   @map("business_name") @db.VarChar(200)
+  startDate    DateTime @map("start_date") @db.Date
+  endDate      DateTime @map("end_date") @db.Date
+  importedAt   DateTime @default(now()) @map("imported_at") @db.Timestamptz(6)
+  metrics      Json
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@unique([websiteId, startDate, endDate], map: "business_profile_report_website_period_key")
+  @@map("business_profile_report")
 }
 
 model Annotation {
