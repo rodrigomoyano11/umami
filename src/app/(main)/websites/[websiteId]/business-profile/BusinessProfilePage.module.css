@@ -25,25 +25,8 @@
   outline-offset: 2px;
 }
 
-.input::file-selector-button {
-  border: 0;
-  border-radius: 0.25rem;
-  background: var(--zen-surface-sunken);
-  color: var(--zen-fg);
-  font: inherit;
-  margin-inline-end: 0.5rem;
-  padding: 0.125rem 0.35rem;
-}
-
-.importFields,
-.metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-  gap: 1rem;
-}
-
-.importFields > :first-child {
-  grid-column: 1 / -1;
+.liveStatus:empty {
+  display: none;
 }
 
 .period {
@@ -82,7 +65,8 @@
 }
 
 .metrics {
-  gap: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   margin: 0;
   overflow: hidden;
   border: 1px solid var(--zen-border);

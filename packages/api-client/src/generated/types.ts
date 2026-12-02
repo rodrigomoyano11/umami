@@ -1437,14 +1437,13 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** List imported Google Business Profile reports */
+    /**
+     * Read Google Business Profile performance
+     * @description Lists saved reports if dates are omitted, or reads performance from Google for an inclusive date range. The reported end date can be earlier than requested when Google has not published recent days.
+     */
     get: operations['getWebsiteBusinessProfileReports'];
     put?: never;
-    /**
-     * Import a Google Business Profile Performance CSV
-     * @description Upserts one business profile report for the selected inclusive date range.
-     */
-    post: operations['importWebsiteBusinessProfileReport'];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -13577,7 +13576,12 @@ export interface operations {
   };
   getWebsiteBusinessProfileReports: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description End of the date range as an ISO 8601 date or date-time. */
+        endDate?: string;
+        /** @description Start of the date range as an ISO 8601 date or date-time. */
+        startDate?: string;
+      };
       header?: never;
       path: {
         /** @description Website ID. */
@@ -13594,7 +13598,41 @@ export interface operations {
         };
         content: {
           'application/json': {
-            canImport: boolean;
+            liveConfigured: boolean;
+            liveReport?: {
+              businessName: string;
+              /**
+               * Format: date
+               * @description End of the date range as an ISO 8601 date or date-time.
+               */
+              endDate: string;
+              /**
+               * Format: uuid
+               * @description Unique identifier of the resource.
+               */
+              id: string;
+              /** Format: date-time */
+              importedAt: string;
+              metrics: {
+                bookings: number | null;
+                callClicks: number | null;
+                directions: number | null;
+                foodMenuClicks: number | null;
+                foodOrders: number | null;
+                hotelBookings: number | null;
+                mapsDesktop: number | null;
+                mapsMobile: number | null;
+                messages: number | null;
+                searchDesktop: number | null;
+                searchMobile: number | null;
+                websiteClicks: number | null;
+              };
+              /**
+               * Format: date
+               * @description Start of the date range as an ISO 8601 date or date-time.
+               */
+              startDate: string;
+            };
             /** @description Saved reports associated with the user. */
             reports: {
               businessName: string;
@@ -13687,80 +13725,8 @@ export interface operations {
           'application/json': components['schemas']['ApiError'];
         };
       };
-    };
-  };
-  importWebsiteBusinessProfileReport: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        /** @description Website ID. */
-        websiteId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': {
-          csv: string;
-          /**
-           * Format: date
-           * @description End of the date range as an ISO 8601 date or date-time.
-           */
-          endDate: string;
-          /**
-           * Format: date
-           * @description Start of the date range as an ISO 8601 date or date-time.
-           */
-          startDate: string;
-        };
-      };
-    };
-    responses: {
-      /** @description Successful response. */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': {
-            businessName: string;
-            /**
-             * Format: date
-             * @description End of the date range as an ISO 8601 date or date-time.
-             */
-            endDate: string;
-            /**
-             * Format: uuid
-             * @description Unique identifier of the resource.
-             */
-            id: string;
-            /** Format: date-time */
-            importedAt: string;
-            metrics: {
-              bookings: number | null;
-              callClicks: number | null;
-              directions: number | null;
-              foodMenuClicks: number | null;
-              foodOrders: number | null;
-              hotelBookings: number | null;
-              mapsDesktop: number | null;
-              mapsMobile: number | null;
-              messages: number | null;
-              searchDesktop: number | null;
-              searchMobile: number | null;
-              websiteClicks: number | null;
-            };
-            /**
-             * Format: date
-             * @description Start of the date range as an ISO 8601 date or date-time.
-             */
-            startDate: string;
-          };
-        };
-      };
-      /** @description Bad request. */
-      400: {
+      /** @description Service unavailable. */
+      503: {
         headers: {
           [name: string]: unknown;
         };
@@ -13768,63 +13734,9 @@ export interface operations {
           /**
            * @example {
            *       "error": {
-           *         "code": "bad-request",
-           *         "message": "Bad request.",
-           *         "status": 400
-           *       }
-           *     }
-           */
-          'application/json': components['schemas']['ApiError'];
-        };
-      };
-      /** @description Unauthorized. */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          /**
-           * @example {
-           *       "error": {
-           *         "code": "unauthorized",
-           *         "message": "Unauthorized.",
-           *         "status": 401
-           *       }
-           *     }
-           */
-          'application/json': components['schemas']['ApiError'];
-        };
-      };
-      /** @description Not found. */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          /**
-           * @example {
-           *       "error": {
-           *         "code": "not-found",
-           *         "message": "Not found.",
-           *         "status": 404
-           *       }
-           *     }
-           */
-          'application/json': components['schemas']['ApiError'];
-        };
-      };
-      /** @description Payload too large. */
-      413: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          /**
-           * @example {
-           *       "error": {
-           *         "code": "payload-too-large",
-           *         "message": "Payload too large.",
-           *         "status": 413
+           *         "code": "service-unavailable",
+           *         "message": "Service unavailable.",
+           *         "status": 503
            *       }
            *     }
            */

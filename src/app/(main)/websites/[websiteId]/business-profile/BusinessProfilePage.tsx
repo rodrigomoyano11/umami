@@ -1,108 +1,214 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
 import { Button, Column, Heading, Icon, Row, Text } from '@umami/react-zen';
+import { format } from 'date-fns';
 import { useFormatter, useTranslations } from 'next-intl';
 import Papa from 'papaparse';
 import { useId, useState } from 'react';
 import Link from '@/components/common/Link';
 import { LoadingPanel } from '@/components/common/LoadingPanel';
 import { Panel } from '@/components/common/Panel';
-import { useApi, useNavigation, useSearchConsoleQuery, useTimezone } from '@/components/hooks';
+import {
+  useApi,
+  useLocale,
+  useNavigation,
+  useSearchConsoleQuery,
+  useTimezone,
+} from '@/components/hooks';
 import { ArrowUpRight, ChevronDown, Download } from '@/components/icons';
+import { DateFilter } from '@/components/input/DateFilter';
 import type {
   BusinessProfileReport,
   BusinessProfileReportList,
 } from '@/lib/business-profile/schema';
-import { getDateRangeValue } from '@/lib/date';
-import { BusinessProfileImport } from './BusinessProfileImport';
+import { getDateRangeValue, parseDateRange } from '@/lib/date';
 import styles from './BusinessProfilePage.module.css';
+
+const DEFAULT_LIVE_PERIOD = '30day';
+const LIVE_REFRESH_INTERVAL = 5 * 60 * 1000;
 
 export function BusinessProfilePage({ websiteId }: { websiteId: string }) {
   const t = useTranslations('businessProfile');
-  const intl = useFormatter();
   const { get, useQuery } = useApi();
-  const queryClient = useQueryClient();
-  const [selectedId, setSelectedId] = useState('');
-  const id = useId();
-  const queryKey = ['business-profile', websiteId] as const;
   const profile = useQuery<BusinessProfileReportList>({
-    queryKey,
+    queryKey: ['business-profile', websiteId],
     queryFn: () => get(`/websites/${websiteId}/business-profile`),
     retry: false,
   });
   const reports = profile.data?.reports ?? [];
-  const report = reports.find(report => report.id === selectedId) ?? reports[0];
-
-  function handleImported(saved: BusinessProfileReport) {
-    queryClient.setQueryData<BusinessProfileReportList>(queryKey, current => ({
-      canImport: current?.canImport ?? false,
-      reports: [saved, ...(current?.reports ?? []).filter(report => report.id !== saved.id)].sort(
-        (a, b) => b.endDate.localeCompare(a.endDate) || b.startDate.localeCompare(a.startDate),
-      ),
-    }));
-    setSelectedId(saved.id);
-    void queryClient.invalidateQueries({ queryKey });
-  }
-
-  function formatPeriod(report: BusinessProfileReport) {
-    return intl.dateTimeRange(
-      new Date(`${report.startDate}T00:00:00Z`),
-      new Date(`${report.endDate}T00:00:00Z`),
-      { dateStyle: 'medium', timeZone: 'UTC' },
-    );
-  }
 
   return (
     <Column gap="4">
       <Heading size="2xl">{t('title')}</Heading>
       {profile.isError && !profile.data ? (
         <Panel>
-          <Text role="alert">{t('loadFailed')}</Text>
+          <Text role="status">{t('loadFailed')}</Text>
           <div>
             <Button onPress={() => void profile.refetch()}>{t('retry')}</Button>
           </div>
         </Panel>
       ) : (
         <LoadingPanel data={profile.data} isLoading={profile.isLoading} minHeight="150px">
-          {report ? (
-            <Column gap="4">
-              <label className={`${styles.field} ${styles.period}`} htmlFor={id}>
-                <span>{t('period')}</span>
-                <span className={styles.periodControl}>
-                  <select
-                    id={id}
-                    className={`${styles.input} ${styles.periodSelect}`}
-                    value={report.id}
-                    onChange={event => setSelectedId(event.currentTarget.value)}
-                  >
-                    {reports.map(option => (
-                      <option key={option.id} value={option.id}>
-                        {formatPeriod(option)}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className={styles.periodIcon} size={16} aria-hidden="true" />
-                </span>
-              </label>
-              <ProfilePerformance report={report} />
-              <SearchConsoleSummary
-                key={`${report.startDate}:${report.endDate}`}
-                websiteId={websiteId}
-                report={report}
-              />
-            </Column>
+          {profile.data?.liveConfigured ? (
+            <LiveBusinessProfile websiteId={websiteId} reports={reports} />
           ) : (
-            <Panel>
-              <Text>{t('noReports')}</Text>
-            </Panel>
-          )}
-          {profile.data?.canImport && (
-            <BusinessProfileImport websiteId={websiteId} onImported={handleImported} />
+            <Column gap="4">
+              <Panel>
+                <Text role="status">{t('liveNotConfigured')}</Text>
+              </Panel>
+              <SavedBusinessProfile websiteId={websiteId} reports={reports} />
+            </Column>
           )}
         </LoadingPanel>
       )}
     </Column>
+  );
+}
+
+function LiveBusinessProfile({
+  websiteId,
+  reports,
+}: {
+  websiteId: string;
+  reports: BusinessProfileReport[];
+}) {
+  const t = useTranslations('businessProfile');
+  const intl = useFormatter();
+  const { locale } = useLocale();
+  const { timezone } = useTimezone();
+  const { get, useQuery } = useApi();
+  const { router, updateParams, query } = useNavigation();
+  const selectedPeriod =
+    query.date && !query.date.endsWith(':all') ? query.date : DEFAULT_LIVE_PERIOD;
+  const parsedPeriod = parseDateRange(selectedPeriod, undefined, locale, timezone);
+  const today = parseDateRange('0day', undefined, locale, timezone).endDate;
+  const period =
+    parsedPeriod &&
+    parsedPeriod.startDate <= parsedPeriod.endDate &&
+    parsedPeriod.startDate <= today
+      ? parsedPeriod
+      : parseDateRange(DEFAULT_LIVE_PERIOD, undefined, locale, timezone);
+  const startDate = format(period.startDate, 'yyyy-MM-dd');
+  const endDate = format(period.endDate > today ? today : period.endDate, 'yyyy-MM-dd');
+  const live = useQuery<BusinessProfileReportList>({
+    queryKey: ['business-profile', websiteId, startDate, endDate],
+    queryFn: () => get(`/websites/${websiteId}/business-profile`, { startDate, endDate }),
+    retry: false,
+    staleTime: LIVE_REFRESH_INTERVAL,
+    refetchInterval: LIVE_REFRESH_INTERVAL,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+  });
+  const report = live.data?.liveReport;
+
+  return (
+    <Column gap="4">
+      <DateFilter
+        className={styles.period}
+        label={t('period')}
+        value={period.value}
+        showAllTime={false}
+        onChange={date => router.push(updateParams({ date, offset: undefined, unit: undefined }))}
+      />
+      <div className={styles.liveStatus} role="status">
+        {live.isError && (
+          <Panel>
+            <Text>{report ? t('liveRefreshFailed') : t('liveUnavailable')}</Text>
+            <div>
+              <Button onPress={() => void live.refetch()}>{t('retry')}</Button>
+            </div>
+          </Panel>
+        )}
+        {!live.isError && report && report.endDate < endDate && (
+          <Text color="muted">
+            {t('liveAvailableThrough', {
+              date: intl.dateTime(new Date(`${report.endDate}T00:00:00Z`), {
+                dateStyle: 'medium',
+                timeZone: 'UTC',
+              }),
+            })}
+          </Text>
+        )}
+      </div>
+      <LoadingPanel isLoading={live.isLoading} minHeight="150px">
+        {report ? (
+          <ProfileReport websiteId={websiteId} report={report} live />
+        ) : (
+          <SavedBusinessProfile websiteId={websiteId} reports={reports} />
+        )}
+      </LoadingPanel>
+    </Column>
+  );
+}
+
+function SavedBusinessProfile({
+  websiteId,
+  reports,
+}: {
+  websiteId: string;
+  reports: BusinessProfileReport[];
+}) {
+  const t = useTranslations('businessProfile');
+  const intl = useFormatter();
+  const id = useId();
+  const [selectedId, setSelectedId] = useState('');
+  const report = reports.find(option => option.id === selectedId) ?? reports[0];
+
+  if (!report) {
+    return (
+      <Panel>
+        <Text>{t('noReports')}</Text>
+      </Panel>
+    );
+  }
+
+  return (
+    <Column gap="4">
+      <label className={`${styles.field} ${styles.period}`} htmlFor={id}>
+        <span>{t('savedPeriod')}</span>
+        <span className={styles.periodControl}>
+          <select
+            id={id}
+            className={`${styles.input} ${styles.periodSelect}`}
+            value={report.id}
+            onChange={event => setSelectedId(event.currentTarget.value)}
+          >
+            {reports.map(option => (
+              <option key={option.id} value={option.id}>
+                {intl.dateTimeRange(
+                  new Date(`${option.startDate}T00:00:00Z`),
+                  new Date(`${option.endDate}T00:00:00Z`),
+                  { dateStyle: 'medium', timeZone: 'UTC' },
+                )}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className={styles.periodIcon} size={16} aria-hidden="true" />
+        </span>
+      </label>
+      <ProfileReport websiteId={websiteId} report={report} />
+    </Column>
+  );
+}
+
+function ProfileReport({
+  websiteId,
+  report,
+  live = false,
+}: {
+  websiteId: string;
+  report: BusinessProfileReport;
+  live?: boolean;
+}) {
+  return (
+    <>
+      <ProfilePerformance report={report} live={live} />
+      <SearchConsoleSummary
+        key={`${report.startDate}:${report.endDate}`}
+        websiteId={websiteId}
+        report={report}
+      />
+    </>
   );
 }
 
@@ -119,7 +225,7 @@ function ReportMetrics({ values }: { values: { label: string; value: string }[] 
   );
 }
 
-function ProfilePerformance({ report }: { report: BusinessProfileReport }) {
+function ProfilePerformance({ report, live }: { report: BusinessProfileReport; live: boolean }) {
   const t = useTranslations('businessProfile');
   const intl = useFormatter();
   const { timezone } = useTimezone();
@@ -138,18 +244,30 @@ function ProfilePerformance({ report }: { report: BusinessProfileReport }) {
   const mapsViews = mapsMobile === null || mapsDesktop === null ? null : mapsMobile + mapsDesktop;
   const formatCount = (count: number | null) =>
     count === null ? t('notAvailable') : intl.number(count);
+  const queriedAt = intl.dateTime(new Date(report.importedAt), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: timezone,
+  });
+  const period = intl.dateTimeRange(
+    new Date(`${report.startDate}T00:00:00Z`),
+    new Date(`${report.endDate}T00:00:00Z`),
+    { dateStyle: 'medium', timeZone: 'UTC' },
+  );
+  const description = live
+    ? t('liveSource', { period, queriedAt })
+    : t('savedSource', { queriedAt });
+
+  if (live && Object.values(report.metrics).every(value => value === null)) {
+    return (
+      <Panel title={report.businessName} description={description}>
+        <Text>{t('liveEmpty')}</Text>
+      </Panel>
+    );
+  }
 
   return (
-    <Panel
-      title={report.businessName}
-      description={t('csvSource', {
-        importedAt: intl.dateTime(new Date(report.importedAt), {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-          timeZone: timezone,
-        }),
-      })}
-    >
+    <Panel title={report.businessName} description={description}>
       <ReportMetrics
         values={[
           { label: t('searchViews'), value: formatCount(searchViews) },

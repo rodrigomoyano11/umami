@@ -1,17 +1,16 @@
 import { z } from 'zod';
 
-export const MAX_BUSINESS_PROFILE_CSV_BYTES = 64 * 1024;
-
-export const businessProfileImportSchema = z
+export const businessProfileQuerySchema = z
   .object({
-    csv: z.string().min(1).max(MAX_BUSINESS_PROFILE_CSV_BYTES),
-    startDate: z.iso.date(),
-    endDate: z.iso.date(),
+    startDate: z.iso.date().optional(),
+    endDate: z.iso.date().optional(),
   })
-  .refine(({ startDate, endDate }) => startDate <= endDate, {
-    path: ['endDate'],
-    message: 'The end date must be on or after the start date.',
-  });
+  .refine(
+    ({ startDate, endDate }) =>
+      (startDate === undefined && endDate === undefined) ||
+      (startDate !== undefined && endDate !== undefined && startDate <= endDate),
+    { message: 'Provide both dates in order, or omit both dates.' },
+  );
 
 const metricSchema = z.number().int().nonnegative().nullable();
 
@@ -41,9 +40,10 @@ export const businessProfileReportSchema = z.object({
 
 export const businessProfileReportListSchema = z.object({
   reports: z.array(businessProfileReportSchema),
-  canImport: z.boolean(),
+  liveConfigured: z.boolean(),
+  liveReport: businessProfileReportSchema.optional(),
 });
 
-export type BusinessProfileImport = z.infer<typeof businessProfileImportSchema>;
+export type BusinessProfileMetrics = z.infer<typeof businessProfileMetricsSchema>;
 export type BusinessProfileReport = z.infer<typeof businessProfileReportSchema>;
 export type BusinessProfileReportList = z.infer<typeof businessProfileReportListSchema>;

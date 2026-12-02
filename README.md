@@ -76,15 +76,24 @@ for which Google returned impressions or clicks.
 
 #### Google Business Profile
 
-For the configured self-hosted website, open **Traffic → Business Profile** to import a
-Google Business Profile Performance CSV for one location. Choose the dates shown on Google's
-export. The report stores period totals and updates the saved report if the same period is
-imported again. Website editors can import files and signed-in website viewers can read
-the report.
+Open **Traffic → Business Profile** for the configured self-hosted website. To enable live
+metrics, obtain Google Business Profile API approval for a Google Cloud project, enable the
+Business Profile Performance API, and authorize an OAuth client for offline access with
+an owner or manager of the intended profile. Google requires `business.manage` for this API.
 
-The report shows finalized Search Console metrics for the same calendar dates and links to
-the full Searches report. Business Profile metrics cover visibility and actions for the
-listing, and Search Console metrics cover appearances and clicks for the website in Google Search.
+Set these variables on the Umami server:
+
+| Variable | Value |
+| --- | --- |
+| `GOOGLE_BUSINESS_PROFILE_LOCATION` | The authorized profile's resource name, such as `locations/123456789`. |
+| `GOOGLE_BUSINESS_PROFILE_OAUTH_CLIENT_ID` | The authorized Google OAuth client ID. |
+| `GOOGLE_BUSINESS_PROFILE_OAUTH_CLIENT_SECRET` | The OAuth client secret, stored as a server secret. |
+| `GOOGLE_BUSINESS_PROFILE_OAUTH_REFRESH_TOKEN` | The refresh token for the authorized profile, stored as a server secret. |
+
+The report uses the configured `GOOGLE_SEARCH_CONSOLE_WEBSITE_ID` and reads only the
+Performance API endpoint for the configured location. Previously saved periods remain
+available as historical reports. The live report pairs the dates covered by Business
+Profile with finalized Search Console metrics for the same period.
 
 ### Build the Application
 

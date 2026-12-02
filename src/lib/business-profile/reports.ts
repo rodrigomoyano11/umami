@@ -20,22 +20,3 @@ export async function listBusinessProfileReports(websiteId: string) {
   });
   return rows.map(formatReport);
 }
-
-export async function saveBusinessProfileReport(
-  websiteId: string,
-  report: Pick<BusinessProfileReport, 'businessName' | 'metrics' | 'startDate' | 'endDate'>,
-) {
-  const period = {
-    websiteId,
-    startDate: new Date(report.startDate),
-    endDate: new Date(report.endDate),
-  };
-  const contents = { businessName: report.businessName, metrics: report.metrics };
-  const record = await prisma.client.businessProfileReport.upsert({
-    where: { websiteId_startDate_endDate: period },
-    create: { ...period, ...contents },
-    update: { ...contents, importedAt: new Date() },
-  });
-
-  return formatReport(record);
-}

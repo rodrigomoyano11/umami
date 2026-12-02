@@ -1,17 +1,12 @@
-import { matchesWebsiteProfile, parseBusinessProfileCsv } from '@/lib/business-profile/csv';
 import {
-  listBusinessProfileReports,
-  saveBusinessProfileReport,
-} from '@/lib/business-profile/reports';
-import {
-  type BusinessProfileImport,
-  businessProfileImportSchema,
-  MAX_BUSINESS_PROFILE_CSV_BYTES,
-} from '@/lib/business-profile/schema';
+  getBusinessProfileSettings,
+  readBusinessProfileMetrics,
+} from '@/lib/business-profile/google';
+import { listBusinessProfileReports } from '@/lib/business-profile/reports';
+import { businessProfileQuerySchema } from '@/lib/business-profile/schema';
 import { parseRequest } from '@/lib/request';
-import { badRequest, notFound, payloadTooLarge, unauthorized } from '@/lib/response';
-import type { Auth } from '@/lib/types';
-import { canUpdateWebsite, canViewAuthenticatedWebsite } from '@/permissions';
+import { badRequest, notFound, serviceUnavailable, unauthorized } from '@/lib/response';
+import { canViewAuthenticatedWebsite } from '@/permissions';
 import { findWebsite } from '@/queries/prisma/website';
 import { websiteIdPathSchema } from '../../response-schema';
 
@@ -31,25 +26,19 @@ function privateResponse(response: Response) {
   return response;
 }
 
-async function accessWebsite(
-  request: Request,
-  websiteId: string,
-  schema?: typeof businessProfileImportSchema,
-) {
+export async function GET(request: Request, { params }: RouteContext) {
+  const { websiteId } = await params;
   if (!websiteIdPathSchema.safeParse({ websiteId }).success) {
     return privateResponse(badRequest());
   }
 
-  const { auth, body, error } = await parseRequest(request, schema);
-
+  const { auth, query, error } = await parseRequest(request, businessProfileQuerySchema);
   if (error) {
     return privateResponse(error());
   }
-
   if (auth.authType !== 'session' || !(await canViewAuthenticatedWebsite(auth, websiteId))) {
     return privateResponse(unauthorized());
   }
-
   if (
     process.env.CLOUD_MODE ||
     process.env.GOOGLE_SEARCH_CONSOLE_WEBSITE_ID?.trim() !== websiteId
@@ -62,58 +51,35 @@ async function accessWebsite(
     return privateResponse(notFound());
   }
 
-  return { auth: auth as Auth, body: body as BusinessProfileImport, website };
-}
-
-export async function GET(request: Request, { params }: RouteContext) {
-  const { websiteId } = await params;
-  const access = await accessWebsite(request, websiteId);
-  if (access instanceof Response) {
-    return access;
+  const { startDate, endDate } = query;
+  const settings = getBusinessProfileSettings();
+  if (!startDate || !endDate) {
+    const reports = await listBusinessProfileReports(websiteId);
+    return Response.json({ reports, liveConfigured: Boolean(settings) }, { headers });
   }
 
-  const [reports, canImport] = await Promise.all([
-    listBusinessProfileReports(websiteId),
-    canUpdateWebsite(access.auth, websiteId),
-  ]);
-
-  return Response.json({ reports, canImport }, { headers });
-}
-
-export async function POST(request: Request, { params }: RouteContext) {
-  const { websiteId } = await params;
-  const maxRequestBytes = MAX_BUSINESS_PROFILE_CSV_BYTES * 2 + 1024;
-  if (Number(request.headers.get('content-length')) > maxRequestBytes) {
-    return privateResponse(payloadTooLarge({ code: 'report_too_large' }));
+  if (!settings) {
+    return privateResponse(serviceUnavailable({ code: 'live_not_configured' }));
   }
 
-  const access = await accessWebsite(request, websiteId, businessProfileImportSchema);
-  if (access instanceof Response) {
-    return access;
+  try {
+    const result = await readBusinessProfileMetrics(settings, { startDate, endDate });
+    return Response.json(
+      {
+        reports: [],
+        liveConfigured: true,
+        liveReport: {
+          id: websiteId,
+          businessName: website.name,
+          startDate,
+          endDate: result.endDate,
+          importedAt: new Date().toISOString(),
+          metrics: result.metrics,
+        },
+      },
+      { headers },
+    );
+  } catch {
+    return privateResponse(serviceUnavailable({ code: 'live_unavailable' }));
   }
-  if (!(await canUpdateWebsite(access.auth, websiteId))) {
-    return privateResponse(unauthorized());
-  }
-
-  const { csv, startDate, endDate } = access.body;
-  if (Buffer.byteLength(csv, 'utf8') > MAX_BUSINESS_PROFILE_CSV_BYTES) {
-    return privateResponse(payloadTooLarge({ code: 'report_too_large' }));
-  }
-
-  const profile = parseBusinessProfileCsv(csv);
-  if (!profile) {
-    return privateResponse(badRequest({ code: 'invalid_csv' }));
-  }
-  if (!matchesWebsiteProfile(profile, access.website)) {
-    return privateResponse(badRequest({ code: 'profile_mismatch' }));
-  }
-
-  const report = await saveBusinessProfileReport(websiteId, {
-    businessName: profile.businessName,
-    metrics: profile.metrics,
-    startDate,
-    endDate,
-  });
-
-  return Response.json(report, { headers });
 }
