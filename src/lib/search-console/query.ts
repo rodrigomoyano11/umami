@@ -20,7 +20,7 @@ const tokenSchema = z.object({
   expires_in: z.number().positive(),
 });
 
-const googleRowsSchema = z.object({
+const googleResponseSchema = z.object({
   rows: z
     .array(
       z.object({
@@ -32,6 +32,7 @@ const googleRowsSchema = z.object({
       }),
     )
     .default([]),
+  metadata: z.object({ first_incomplete_date: z.iso.date() }).optional().catch(undefined),
 });
 
 type AccessToken = { value: string; expiresAt: number };
@@ -103,7 +104,7 @@ async function getAccessToken(serviceAccountJson: string) {
 export async function querySearchConsole(
   property: string,
   serviceAccountJson: string,
-  { startDate, endDate, dimension, limit }: SearchConsoleQuery,
+  { startDate, endDate, dimension, limit, dataState }: SearchConsoleQuery,
 ): Promise<SearchConsoleResponse> {
   const token = await getAccessToken(serviceAccountJson);
   const response = await fetch(
@@ -116,7 +117,7 @@ export async function querySearchConsole(
         endDate,
         dimensions: [dimension],
         rowLimit: limit,
-        dataState: 'final',
+        dataState,
       }),
       redirect: 'error',
       cache: 'no-store',
@@ -136,7 +137,13 @@ export async function querySearchConsole(
     throw new Error('Search Console query failed.');
   }
 
-  const { rows } = googleRowsSchema.parse(await response.json());
+  const { rows, metadata } = googleResponseSchema.parse(await response.json());
+  const firstIncompleteDate =
+    dataState === 'all' && dimension === 'date' ? metadata?.first_incomplete_date : undefined;
 
-  return { dimension, rows: rows.map(({ keys: [key], ...metrics }) => ({ key, ...metrics })) };
+  return {
+    dimension,
+    rows: rows.map(({ keys: [key], ...metrics }) => ({ key, ...metrics })),
+    ...(firstIncompleteDate ? { firstIncompleteDate } : {}),
+  };
 }

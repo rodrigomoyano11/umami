@@ -597,6 +597,8 @@
     "position": "Posición",
     "averagePosition": "Posición media",
     "searches": "Búsquedas",
+    "provisionalData": "Datos provisionales",
+    "todayNoData": "Todavía no hay datos de Google para hoy.",
     "queries": "Consultas",
     "query": "Consulta",
     "pages": "Páginas",

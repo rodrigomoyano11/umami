@@ -17,7 +17,9 @@ export const operations = [
     auth: 'bearer',
     operation: {
       operationId: 'getWebsiteSearchConsole',
-      summary: 'Get finalized Google Search Console metrics',
+      summary: 'Get Google Search Console metrics',
+      description:
+        'Returns finalized metrics by default. A single-day query can include preliminary metrics.',
       tags: ['Websites'],
       requestParams: {
         path: websiteIdPathSchema,

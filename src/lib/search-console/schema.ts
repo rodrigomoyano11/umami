@@ -8,10 +8,17 @@ export const searchConsoleQuerySchema = z
     endDate: z.iso.date(),
     dimension,
     limit: z.coerce.number().int().min(1).max(1000).default(10),
+    dataState: z.enum(['final', 'all']).default('final').meta({
+      description: 'Use all to include preliminary data for a single calendar day.',
+    }),
   })
   .refine(({ startDate, endDate }) => startDate <= endDate, {
     path: ['endDate'],
     message: 'The end date must be on or after the start date.',
+  })
+  .refine(({ startDate, endDate, dataState }) => dataState !== 'all' || startDate === endDate, {
+    path: ['dataState'],
+    message: 'Preliminary data is available only for a single day.',
   });
 
 export const searchConsoleResponseSchema = z.object({
@@ -25,6 +32,10 @@ export const searchConsoleResponseSchema = z.object({
       position: z.number(),
     }),
   ),
+  firstIncompleteDate: z.iso.date().optional().meta({
+    description:
+      'First incomplete date in Pacific time when Google returns preliminary daily data.',
+  }),
 });
 
 export type SearchConsoleQuery = z.infer<typeof searchConsoleQuerySchema>;

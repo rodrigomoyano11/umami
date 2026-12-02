@@ -19,6 +19,7 @@ export interface SearchConsoleTableProps {
   endDate: Date;
   dimension: Exclude<SearchConsoleDimension, 'date'>;
   limit?: number;
+  includePreliminary?: boolean;
 }
 
 export function SearchConsoleTable({
@@ -27,6 +28,7 @@ export function SearchConsoleTable({
   endDate,
   dimension,
   limit = 20,
+  includePreliminary,
 }: SearchConsoleTableProps) {
   const t = useTranslations('searchConsole');
   const { data, isLoading, error } = useSearchConsoleQuery({
@@ -35,6 +37,7 @@ export function SearchConsoleTable({
     endDate,
     dimension,
     limit,
+    includePreliminary,
   });
 
   return (

@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { httpGet } from '@/lib/fetch';
 import type { SearchConsoleResponse } from '@/lib/search-console/schema';
@@ -42,12 +42,14 @@ export function useSearchConsoleQuery(
     endDate,
     dimension,
     limit = 10,
+    includePreliminary = false,
   }: {
     websiteId: string;
     startDate: Date;
     endDate: Date;
     dimension: SearchConsoleDimension;
     limit?: number;
+    includePreliminary?: boolean;
   },
   options?: { enabled?: boolean },
 ) {
@@ -55,39 +57,51 @@ export function useSearchConsoleQuery(
   const config = useConfig();
   const cloudMode = config?.cloudMode;
   const autoRefresh = !cloudMode && config?.searchConsoleWebsiteId === websiteId;
+  const dataState = autoRefresh && includePreliminary ? 'all' : 'final';
   // Use the selected calendar days. Search Console counts those days in Pacific time.
   const start = format(startDate, 'yyyy-MM-dd');
   const end = format(endDate, 'yyyy-MM-dd');
+  const queryKey = [
+    'search-console',
+    { websiteId, start, end, dimension, limit, dataState },
+  ] as const;
 
-  const query = useQuery<SearchConsoleData, SearchConsoleError>({
-    queryKey: ['search-console', { websiteId, start, end, dimension, limit }],
-    queryFn: async () => {
-      const query = { startDate: start, endDate: end, dimension, limit };
+  const query = useQuery<SearchConsoleData, SearchConsoleError, SearchConsoleData, typeof queryKey>(
+    {
+      queryKey,
+      queryFn: async () => {
+        const query = { startDate: start, endDate: end, dimension, limit };
 
-      if (!cloudMode) {
-        return get(`/websites/${websiteId}/search-console`, query);
-      }
+        if (!cloudMode) {
+          return get(
+            `/websites/${websiteId}/search-console`,
+            dataState === 'all' ? { ...query, dataState } : query,
+          );
+        }
 
-      const res = await httpGet(getQueryUrl(), { websiteId, ...query });
+        const res = await httpGet(getQueryUrl(), { websiteId, ...query });
 
-      if (!res.ok) {
-        const { message, code, status } = res.data?.error || {};
+        if (!res.ok) {
+          const { message, code, status } = res.data?.error || {};
 
-        throw Object.assign(new Error(message), { code, status: status ?? res.status });
-      }
+          throw Object.assign(new Error(message), { code, status: status ?? res.status });
+        }
 
-      return res.data;
+        return res.data;
+      },
+      enabled: !!websiteId && (options?.enabled ?? true),
+      // Never display another date or data state while loading today's preliminary results.
+      placeholderData: (data, previousQuery) =>
+        dataState === 'all' || previousQuery?.queryKey[1].dataState === 'all' ? undefined : data,
+      retry: false,
+      staleTime: REFRESH_INTERVAL,
+      refetchInterval: ({ state }) =>
+        autoRefresh && canRefresh(state.error) ? REFRESH_INTERVAL : false,
+      refetchIntervalInBackground: false,
+      refetchOnWindowFocus: ({ state }) => autoRefresh && canRefresh(state.error),
+      refetchOnReconnect: ({ state }) => !autoRefresh || canRefresh(state.error),
     },
-    enabled: !!websiteId && (options?.enabled ?? true),
-    placeholderData: keepPreviousData,
-    retry: false,
-    staleTime: REFRESH_INTERVAL,
-    refetchInterval: ({ state }) =>
-      autoRefresh && canRefresh(state.error) ? REFRESH_INTERVAL : false,
-    refetchIntervalInBackground: false,
-    refetchOnWindowFocus: ({ state }) => autoRefresh && canRefresh(state.error),
-    refetchOnReconnect: ({ state }) => !autoRefresh || canRefresh(state.error),
-  });
+  );
 
   return {
     data: query.data,

@@ -1,9 +1,11 @@
 'use client';
 import { Button, Column, Heading, Loading, Tab, TabList, TabPanel, Tabs } from '@umami/react-zen';
 import { format } from 'date-fns';
+import { formatInTimeZone } from 'date-fns-tz';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { WebsiteControls } from '@/app/(main)/websites/[websiteId]/WebsiteControls';
+import { Badge } from '@/components/common/Badge';
 import { EmptyPlaceholder } from '@/components/common/EmptyPlaceholder';
 import { GridRow } from '@/components/common/GridRow';
 import { LoadingPanel } from '@/components/common/LoadingPanel';
@@ -26,6 +28,7 @@ import { SearchConsoleChart } from './SearchConsoleChart';
 import { SearchConsoleTable } from './SearchConsoleTable';
 
 const INTEGRATIONS_URL = `${process.env.cloudUrl || ''}/settings/integrations`;
+const SEARCH_CONSOLE_TIMEZONE = 'America/Los_Angeles';
 
 export function SearchConsolePage({ websiteId }: { websiteId: string }) {
   const website = useWebsite();
@@ -69,27 +72,46 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
   const t = useTranslations('searchConsole');
   const { t: tm, labels } = useMessages();
   const { timezone } = useTimezone();
+  const config = useConfig();
   const {
-    dateRange: { startDate: rangeStart, endDate: rangeEnd, unit },
+    dateRange: { startDate: rangeStart, endDate: rangeEnd, unit, value },
+    offset,
   } = useDateRange({ timezone });
+  const includePreliminary =
+    !config?.cloudMode &&
+    config?.searchConsoleWebsiteId === websiteId &&
+    value === '0day' &&
+    Number(offset) === 0;
+  const googleToday = includePreliminary
+    ? formatInTimeZone(new Date(), SEARCH_CONSOLE_TIMEZONE, 'yyyy-MM-dd')
+    : undefined;
 
   // Google reports whole days, so the page works in calendar days. useDateRange returns new
   // Date objects on every render (and relative ranges move with the clock), so keying the
   // dates on the day keeps the chart from redrawing on unrelated re-renders. Observe the
   // refresh state so a relative range advances at midnight even if Google returns identical rows.
-  const startDay = format(rangeStart, 'yyyy-MM-dd');
-  const endDay = format(rangeEnd, 'yyyy-MM-dd');
+  const startDay = googleToday ?? format(rangeStart, 'yyyy-MM-dd');
+  const endDay = googleToday ?? format(rangeEnd, 'yyyy-MM-dd');
   const startDate = useMemo(() => new Date(`${startDay}T00:00:00`), [startDay]);
   const endDate = useMemo(() => new Date(`${endDay}T23:59:59.999`), [endDay]);
+  const range = { startDate, endDate, includePreliminary };
 
   // One row per day drives both the totals and the chart.
   const daily = useSearchConsoleQuery({
     websiteId,
-    startDate,
-    endDate,
+    ...range,
     dimension: 'date',
     limit: 1000,
   });
+  const todayData = includePreliminary && !daily.error ? daily.data : undefined;
+  const todayIsEmpty = todayData?.rows.length === 0;
+  const incompleteFrom = todayData?.firstIncompleteDate ?? startDay;
+  const hasProvisionalData = todayData?.rows.some(({ key }) => key >= incompleteFrom);
+  const todayStatus = todayIsEmpty
+    ? t('todayNoData')
+    : hasProvisionalData
+      ? t('provisionalData')
+      : null;
 
   const setupProblem = getSetupProblem(daily.error);
   // Cloud enforces the plan too; it wins if the dashboard's view of the plan is stale.
@@ -102,88 +124,82 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
 
   return (
     <Column gap>
-      <WebsiteControls websiteId={websiteId} allowFilter={false} />
-      {placeholder || (
-        <>
-          <LoadingPanel
-            data={daily.data}
-            isLoading={daily.isLoading}
-            error={daily.error}
-            minHeight="120px"
-          >
-            {daily.data && <SearchConsoleMetrics rows={daily.data.rows} />}
-          </LoadingPanel>
-          <Panel aria-busy={daily.isRefreshing || undefined}>
+      <Column gap={todayStatus ? '2' : undefined}>
+        <WebsiteControls websiteId={websiteId} allowFilter={false} />
+        {includePreliminary && (
+          <div role="status">
+            {hasProvisionalData ? (
+              <Badge variant="gray" dot={false}>
+                {todayStatus}
+              </Badge>
+            ) : (
+              todayStatus
+            )}
+          </div>
+        )}
+      </Column>
+      {placeholder ||
+        (!todayIsEmpty && (
+          <>
             <LoadingPanel
               data={daily.data}
               isLoading={daily.isLoading}
               error={daily.error}
-              minHeight="400px"
+              minHeight="120px"
             >
-              {daily.data && (
-                <SearchConsoleChart
-                  rows={daily.data.rows}
-                  minDate={startDate}
-                  maxDate={endDate}
-                  unit={unit}
-                />
-              )}
+              {daily.data && <SearchConsoleMetrics rows={daily.data.rows} />}
             </LoadingPanel>
-          </Panel>
-          <GridRow layout="two">
-            <Panel>
-              <Tabs>
-                <Heading size="2xl">{t('searches')}</Heading>
-                <TabList>
-                  <Tab id="query">{t('queries')}</Tab>
-                  <Tab id="page">{t('pages')}</Tab>
-                </TabList>
-                <TabPanel id="query">
-                  <SearchConsoleTable
-                    websiteId={websiteId}
-                    startDate={startDate}
-                    endDate={endDate}
-                    dimension="query"
+            <Panel aria-busy={daily.isRefreshing || undefined}>
+              <LoadingPanel
+                data={daily.data}
+                isLoading={daily.isLoading}
+                error={daily.error}
+                minHeight="400px"
+              >
+                {daily.data && (
+                  <SearchConsoleChart
+                    rows={daily.data.rows}
+                    minDate={startDate}
+                    maxDate={endDate}
+                    unit={unit}
                   />
-                </TabPanel>
-                <TabPanel id="page">
-                  <SearchConsoleTable
-                    websiteId={websiteId}
-                    startDate={startDate}
-                    endDate={endDate}
-                    dimension="page"
-                  />
-                </TabPanel>
-              </Tabs>
+                )}
+              </LoadingPanel>
             </Panel>
-            <Panel>
-              <Tabs>
-                <Heading size="2xl">{tm(labels.audience)}</Heading>
-                <TabList>
-                  <Tab id="country">{t('countries')}</Tab>
-                  <Tab id="device">{t('devices')}</Tab>
-                </TabList>
-                <TabPanel id="country">
-                  <SearchConsoleTable
-                    websiteId={websiteId}
-                    startDate={startDate}
-                    endDate={endDate}
-                    dimension="country"
-                  />
-                </TabPanel>
-                <TabPanel id="device">
-                  <SearchConsoleTable
-                    websiteId={websiteId}
-                    startDate={startDate}
-                    endDate={endDate}
-                    dimension="device"
-                  />
-                </TabPanel>
-              </Tabs>
-            </Panel>
-          </GridRow>
-        </>
-      )}
+            <GridRow layout="two">
+              <Panel>
+                <Tabs>
+                  <Heading size="2xl">{t('searches')}</Heading>
+                  <TabList>
+                    <Tab id="query">{t('queries')}</Tab>
+                    <Tab id="page">{t('pages')}</Tab>
+                  </TabList>
+                  <TabPanel id="query">
+                    <SearchConsoleTable websiteId={websiteId} {...range} dimension="query" />
+                  </TabPanel>
+                  <TabPanel id="page">
+                    <SearchConsoleTable websiteId={websiteId} {...range} dimension="page" />
+                  </TabPanel>
+                </Tabs>
+              </Panel>
+              <Panel>
+                <Tabs>
+                  <Heading size="2xl">{tm(labels.audience)}</Heading>
+                  <TabList>
+                    <Tab id="country">{t('countries')}</Tab>
+                    <Tab id="device">{t('devices')}</Tab>
+                  </TabList>
+                  <TabPanel id="country">
+                    <SearchConsoleTable websiteId={websiteId} {...range} dimension="country" />
+                  </TabPanel>
+                  <TabPanel id="device">
+                    <SearchConsoleTable websiteId={websiteId} {...range} dimension="device" />
+                  </TabPanel>
+                </Tabs>
+              </Panel>
+            </GridRow>
+          </>
+        ))}
     </Column>
   );
 }

@@ -38,7 +38,10 @@ const googleFetch = vi.fn<typeof fetch>();
 let GET: typeof import('./route').GET;
 let auth: Pick<Auth, 'authType' | 'shareToken'> | null;
 
-function request(websiteId = WEBSITE_ID, overrides: Partial<typeof query> = {}) {
+function request(
+  websiteId = WEBSITE_ID,
+  overrides: Partial<typeof query> & { dataState?: string } = {},
+) {
   const params = new URLSearchParams({ ...query, ...overrides });
 
   return GET(
@@ -47,10 +50,10 @@ function request(websiteId = WEBSITE_ID, overrides: Partial<typeof query> = {}) 
   );
 }
 
-function mockGoogleRows() {
+function mockGoogleRows(payload: object = { rows: [{ keys: ['2026-11-09'], ...row }] }) {
   googleFetch
     .mockResolvedValueOnce(Response.json({ access_token: 'google-token', expires_in: 3600 }))
-    .mockResolvedValueOnce(Response.json({ rows: [{ keys: ['2026-11-09'], ...row }] }));
+    .mockResolvedValueOnce(Response.json(payload));
 }
 
 beforeEach(async () => {
@@ -82,7 +85,10 @@ afterEach(() => {
 
 describe('Search Console API', () => {
   it('returns finalized data for the configured property with a read-only OAuth scope', async () => {
-    mockGoogleRows();
+    mockGoogleRows({
+      rows: [{ keys: ['2026-11-09'], ...row }],
+      metadata: { first_incomplete_date: '2026-11-30' },
+    });
 
     const response = await request();
     expect(response.status).toBe(200);
@@ -120,6 +126,56 @@ describe('Search Console API', () => {
       }),
     );
   });
+
+  it.each([
+    ['date', '2026-11-30'],
+    ['query', 'aguas mornas'],
+    ['page', 'https://aguasmornas.com/'],
+    ['country', 'arg'],
+    ['device', 'MOBILE'],
+  ])('queries preliminary data for a single day by %s', async (dimension, key) => {
+    const date = '2026-11-30';
+    mockGoogleRows({
+      rows: [{ keys: [key], ...row }],
+      metadata: { first_incomplete_date: date },
+    });
+
+    const response = await request(WEBSITE_ID, { startDate: date, dimension, dataState: 'all' });
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      dimension,
+      rows: [{ key, ...row }],
+      ...(dimension === 'date' ? { firstIncompleteDate: date } : {}),
+    });
+    expect(googleFetch).toHaveBeenNthCalledWith(
+      2,
+      QUERY_URL,
+      expect.objectContaining({
+        body: JSON.stringify({
+          startDate: date,
+          endDate: date,
+          dimensions: [dimension],
+          rowLimit: 1000,
+          dataState: 'all',
+        }),
+      }),
+    );
+  });
+
+  it.each([undefined, null, { first_incomplete_date: '2026-11-31' }])(
+    'omits unusable preliminary metadata %s without dropping rows',
+    async metadata => {
+      const date = '2026-11-30';
+      mockGoogleRows({ rows: [{ keys: [date], ...row }], metadata });
+
+      await expect(
+        (await request(WEBSITE_ID, { startDate: date, dataState: 'all' })).json(),
+      ).resolves.toEqual({
+        dimension: 'date',
+        rows: [{ key: date, ...row }],
+      });
+    },
+  );
 
   it('reuses a token and refreshes shortly before expiry', async () => {
     const now = Date.now();
@@ -170,6 +226,8 @@ describe('Search Console API', () => {
     { endDate: '2026-10-31' },
     { limit: '1001' },
     { dimension: 'unrecognized' },
+    { dataState: 'hourly_all' },
+    { dataState: 'all' },
   ])('rejects invalid query %o', async overrides => {
     expect((await request(WEBSITE_ID, overrides)).status).toBe(400);
     expect(googleFetch).not.toHaveBeenCalled();

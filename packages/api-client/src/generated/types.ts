@@ -2509,7 +2509,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Get finalized Google Search Console metrics */
+    /**
+     * Get Google Search Console metrics
+     * @description Returns finalized metrics by default. A single-day query can include preliminary metrics.
+     */
     get: operations['getWebsiteSearchConsole'];
     put?: never;
     post?: never;
@@ -20812,6 +20815,8 @@ export interface operations {
   getWebsiteSearchConsole: {
     parameters: {
       query: {
+        /** @description Use all to include preliminary data for a single calendar day. */
+        dataState?: 'final' | 'all';
         dimension: 'date' | 'query' | 'page' | 'country' | 'device';
         /** @description End of the date range as an ISO 8601 date or date-time. */
         endDate: string;
@@ -20838,6 +20843,11 @@ export interface operations {
           'application/json': {
             /** @enum {string} */
             dimension: 'date' | 'query' | 'page' | 'country' | 'device';
+            /**
+             * Format: date
+             * @description First incomplete date in Pacific time when Google returns preliminary daily data.
+             */
+            firstIncompleteDate?: string;
             rows: {
               clicks: number;
               ctr: number;
