@@ -2511,7 +2511,7 @@ export interface paths {
     };
     /**
      * Get Google Search Console metrics
-     * @description Returns finalized metrics by default. A single-day query can include preliminary or hourly metrics.
+     * @description Returns finalized metrics by default. Single-day preliminary or hourly queries may include Google's first incomplete date or hour.
      */
     get: operations['getWebsiteSearchConsole'];
     put?: never;
@@ -20848,6 +20848,11 @@ export interface operations {
              * @description First incomplete date in Pacific time when Google returns preliminary daily data.
              */
             firstIncompleteDate?: string;
+            /**
+             * Format: date-time
+             * @description First incomplete hour with its original offset when Google returns hourly data.
+             */
+            firstIncompleteHour?: string;
             rows: {
               clicks: number;
               ctr: number;

@@ -26,6 +26,7 @@ export interface ChartProps extends BoxProps {
   onTooltip?: (model: any) => void;
   hiddenLabels?: Set<string>;
   onLegendClick?: (label: string, willBeHidden: boolean) => void;
+  showLegend?: boolean;
   legendActions?: ReactNode;
   annotations?: ChartAnnotation[];
   onAnnotationClick?: (annotations: ChartAnnotation[]) => void;
@@ -54,6 +55,7 @@ export function Chart({
   chartOptions,
   hiddenLabels,
   onLegendClick,
+  showLegend = true,
   legendActions,
   annotations,
   onAnnotationClick,
@@ -246,13 +248,13 @@ export function Chart({
           }}
         >
           <div style={{ gridColumn: 2 }}>
-            <Legend items={legendItems} onClick={handleLegendClick} />
+            {showLegend && <Legend items={legendItems} onClick={handleLegendClick} />}
           </div>
           <div style={{ justifySelf: 'end' }}>{legendActions}</div>
         </div>
-      ) : (
+      ) : showLegend ? (
         <Legend items={legendItems} onClick={handleLegendClick} />
-      )}
+      ) : null}
     </Column>
   );
 }

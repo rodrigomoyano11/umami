@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 const dimension = z.enum(['date', 'hour', 'query', 'page', 'country', 'device']);
+export const searchConsoleHourSchema = z.iso.datetime({ offset: true });
 
 export const searchConsoleQuerySchema = z
   .object({
@@ -42,6 +43,9 @@ export const searchConsoleResponseSchema = z.object({
   firstIncompleteDate: z.iso.date().optional().meta({
     description:
       'First incomplete date in Pacific time when Google returns preliminary daily data.',
+  }),
+  firstIncompleteHour: searchConsoleHourSchema.optional().meta({
+    description: 'First incomplete hour with its original offset when Google returns hourly data.',
   }),
 });
 

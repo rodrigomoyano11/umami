@@ -19,7 +19,7 @@ export interface SearchConsoleChartProps {
   unit: string;
 }
 
-/** Sums daily rows into the chart's unit. Google has no data finer than a day. */
+/** Sums daily rows into the requested historical chart unit. */
 function bucket(rows: DailyRow[], unit: string, metric: 'clicks' | 'impressions') {
   const start = DATE_FUNCTIONS[unit].start;
   const totals = new Map<string, number>();

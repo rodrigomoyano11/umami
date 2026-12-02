@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { createToken } from '@/lib/jwt';
-import type { SearchConsoleQuery, SearchConsoleResponse } from './schema';
+import {
+  type SearchConsoleQuery,
+  type SearchConsoleResponse,
+  searchConsoleHourSchema,
+} from './schema';
 
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const TOKEN_SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
@@ -20,8 +24,6 @@ const tokenSchema = z.object({
   expires_in: z.number().positive(),
 });
 
-const hourKeySchema = z.iso.datetime({ offset: true });
-
 const googleResponseSchema = z.object({
   rows: z
     .array(
@@ -34,7 +36,13 @@ const googleResponseSchema = z.object({
       }),
     )
     .default([]),
-  metadata: z.object({ first_incomplete_date: z.iso.date() }).optional().catch(undefined),
+  metadata: z
+    .object({
+      first_incomplete_date: z.iso.date().optional().catch(undefined),
+      first_incomplete_hour: searchConsoleHourSchema.optional().catch(undefined),
+    })
+    .optional()
+    .catch(undefined),
 });
 
 type AccessToken = { value: string; expiresAt: number };
@@ -142,14 +150,19 @@ export async function querySearchConsole(
   const { rows, metadata } = googleResponseSchema.parse(await response.json());
   const firstIncompleteDate =
     dataState === 'all' && dimension === 'date' ? metadata?.first_incomplete_date : undefined;
+  const firstIncompleteHour =
+    dataState === 'hourly_all' && dimension === 'hour'
+      ? metadata?.first_incomplete_hour
+      : undefined;
   const validRows =
     dimension === 'hour'
-      ? rows.filter(({ keys: [key] }) => hourKeySchema.safeParse(key).success)
+      ? rows.filter(({ keys: [key] }) => searchConsoleHourSchema.safeParse(key).success)
       : rows;
 
   return {
     dimension,
     rows: validRows.map(({ keys: [key], ...metrics }) => ({ key, ...metrics })),
     ...(firstIncompleteDate ? { firstIncompleteDate } : {}),
+    ...(firstIncompleteHour ? { firstIncompleteHour } : {}),
   };
 }

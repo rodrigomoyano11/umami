@@ -70,8 +70,9 @@ Set these variables on the Umami server:
 On Vercel, set the credential as a Production secret and redeploy. Sign in and open
 **Traffic → Searches** for the configured website to verify clicks and impressions against
 Search Console for a finalized date range. The report requests the `webmasters.readonly` scope.
-**Today** uses Google's Pacific date and includes available provisional data. It also shows
-the latest hour for which Google returned impressions or clicks, in the dashboard's time zone.
+**Today** uses Google's Pacific date. It charts clicks and impressions in the dashboard's time
+zone and marks the provisional hours identified by Google. It also shows the latest hour
+for which Google returned impressions or clicks.
 
 ### Build the Application
 

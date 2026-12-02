@@ -36,6 +36,7 @@ import { MetricCard } from '@/components/metrics/MetricCard';
 import { MetricsBar } from '@/components/metrics/MetricsBar';
 import { formatLongNumber } from '@/lib/format';
 import { SearchConsoleChart } from './SearchConsoleChart';
+import { SearchConsoleHourlyChart } from './SearchConsoleHourlyChart';
 import { SearchConsoleTable } from './SearchConsoleTable';
 
 const INTEGRATIONS_URL = `${process.env.cloudUrl || ''}/settings/integrations`;
@@ -108,7 +109,7 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
   const endDate = useMemo(() => new Date(`${endDay}T23:59:59.999`), [endDay]);
   const range = { startDate, endDate, includePreliminary };
 
-  // One row per day drives both the totals and the chart.
+  // Daily totals come directly from Google, independently of hourly availability.
   const daily = useSearchConsoleQuery({
     websiteId,
     ...range,
@@ -120,7 +121,8 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
     { enabled: includePreliminary },
   );
   const todayData = includePreliminary && !daily.error ? daily.data : undefined;
-  const todayIsEmpty = todayData?.rows.length === 0;
+  const hasHourlyRows = includePreliminary && !!hourly.data?.rows.length;
+  const todayIsEmpty = todayData?.rows.length === 0 && !hourly.isLoading && !hasHourlyRows;
   const incompleteFrom = todayData?.firstIncompleteDate ?? startDay;
   const hasProvisionalData = todayData?.rows.some(({ key }) => key >= incompleteFrom);
   const todayStatus = todayIsEmpty
@@ -133,7 +135,7 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
     return (row.impressions > 0 || row.clicks > 0) && hour > latest ? hour : latest;
   }, -Infinity);
   const latestHourDate =
-    todayData?.rows.length && latestHour !== undefined && Number.isFinite(latestHour)
+    hasHourlyRows && latestHour !== undefined && Number.isFinite(latestHour)
       ? new Date(latestHour)
       : undefined;
   const hourStatus = latestHourDate
@@ -148,9 +150,7 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
           timeZoneName: 'short',
         }),
       })
-    : todayData?.rows.length && (hourly.data || hourly.error)
-      ? t('googleHourlyDataUnavailable')
-      : null;
+    : null;
 
   const setupProblem = getSetupProblem(daily.error);
   // Cloud enforces the plan too; it wins if the dashboard's view of the plan is stale.
@@ -185,31 +185,45 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
       {placeholder ||
         (!todayIsEmpty && (
           <>
-            <LoadingPanel
-              data={daily.data}
-              isLoading={daily.isLoading}
-              error={daily.error}
-              minHeight="120px"
-            >
-              {daily.data && <SearchConsoleMetrics rows={daily.data.rows} />}
-            </LoadingPanel>
-            <Panel aria-busy={daily.isRefreshing || undefined}>
+            {(!includePreliminary || todayData?.rows.length !== 0) && (
               <LoadingPanel
                 data={daily.data}
                 isLoading={daily.isLoading}
                 error={daily.error}
-                minHeight="400px"
+                minHeight="120px"
               >
-                {daily.data && (
-                  <SearchConsoleChart
-                    rows={daily.data.rows}
-                    minDate={startDate}
-                    maxDate={endDate}
-                    unit={unit}
-                  />
-                )}
+                {daily.data && <SearchConsoleMetrics rows={daily.data.rows} />}
               </LoadingPanel>
-            </Panel>
+            )}
+            {includePreliminary ? (
+              <Panel aria-busy={hourly.isRefreshing || undefined}>
+                <LoadingPanel isLoading={hourly.isLoading} minHeight="340px">
+                  {hasHourlyRows ? (
+                    <SearchConsoleHourlyChart data={hourly.data} timezone={timezone} />
+                  ) : (
+                    <Text color="muted">{t('googleHourlyDataUnavailable')}</Text>
+                  )}
+                </LoadingPanel>
+              </Panel>
+            ) : (
+              <Panel aria-busy={daily.isRefreshing || undefined}>
+                <LoadingPanel
+                  data={daily.data}
+                  isLoading={daily.isLoading}
+                  error={daily.error}
+                  minHeight="400px"
+                >
+                  {daily.data && (
+                    <SearchConsoleChart
+                      rows={daily.data.rows}
+                      minDate={startDate}
+                      maxDate={endDate}
+                      unit={unit}
+                    />
+                  )}
+                </LoadingPanel>
+              </Panel>
+            )}
             <GridRow layout="two">
               <Panel>
                 <Tabs>

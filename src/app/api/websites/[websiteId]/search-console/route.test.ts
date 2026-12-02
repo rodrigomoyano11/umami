@@ -137,7 +137,7 @@ describe('Search Console API', () => {
     const date = '2026-11-30';
     mockGoogleRows({
       rows: [{ keys: [key], ...row }],
-      metadata: { first_incomplete_date: date },
+      metadata: { first_incomplete_date: date, first_incomplete_hour: `${date}T05:00:00-08:00` },
     });
 
     const response = await request(WEBSITE_ID, { startDate: date, dimension, dataState: 'all' });
@@ -177,7 +177,22 @@ describe('Search Console API', () => {
     },
   );
 
-  it('returns valid hourly rows with their original offsets', async () => {
+  it('returns the preliminary date even when the unrelated hourly metadata is invalid', async () => {
+    const date = '2026-11-30';
+    mockGoogleRows({
+      rows: [{ keys: [date], ...row }],
+      metadata: { first_incomplete_date: date, first_incomplete_hour: `${date}T05:00:00` },
+    });
+
+    const response = await request(WEBSITE_ID, { startDate: date, dataState: 'all' });
+    await expect(response.json()).resolves.toEqual({
+      dimension: 'date',
+      rows: [{ key: date, ...row }],
+      firstIncompleteDate: date,
+    });
+  });
+
+  it('preserves the original offset of hourly rows and the first incomplete hour', async () => {
     const date = '2026-11-01';
     const firstHour = `${date}T01:00:00-07:00`;
     const repeatedHour = `${date}T01:00:00-08:00`;
@@ -188,7 +203,7 @@ describe('Search Console API', () => {
         { keys: [date], ...row },
         { keys: [`${date}T02:00:00`], ...row },
       ],
-      metadata: { first_incomplete_hour: repeatedHour },
+      metadata: { first_incomplete_hour: repeatedHour, first_incomplete_date: 'invalid' },
     });
 
     const response = await request(WEBSITE_ID, {
@@ -204,6 +219,7 @@ describe('Search Console API', () => {
         { key: firstHour, ...row },
         { key: repeatedHour, ...row },
       ],
+      firstIncompleteHour: repeatedHour,
     });
     expect(googleFetch).toHaveBeenNthCalledWith(
       2,
@@ -219,6 +235,25 @@ describe('Search Console API', () => {
       }),
     );
   });
+
+  it.each([undefined, null, { first_incomplete_hour: '2026-11-30T05:00:00' }])(
+    'omits unusable hourly metadata %s without dropping rows',
+    async metadata => {
+      const date = query.endDate;
+      const hour = `${date}T05:00:00-08:00`;
+      mockGoogleRows({ rows: [{ keys: [hour], ...row }], metadata });
+
+      const response = await request(WEBSITE_ID, {
+        startDate: date,
+        dimension: 'hour',
+        dataState: 'hourly_all',
+      });
+      await expect(response.json()).resolves.toEqual({
+        dimension: 'hour',
+        rows: [{ key: hour, ...row }],
+      });
+    },
+  );
 
   it('returns empty hourly results when Google has no rows', async () => {
     mockGoogleRows({});

@@ -1,0 +1,41 @@
+.plot {
+  height: 260px;
+}
+
+@media (min-width: 48rem) {
+  .plot {
+    height: 340px;
+  }
+}
+
+.details {
+  font-size: 0.875rem;
+}
+
+.details > summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.table {
+  width: 100%;
+  margin-block-start: 0.75rem;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.table th,
+.table td {
+  padding: 0.4rem 0.5rem;
+  border-block-end: 1px solid var(--zen-border);
+  text-align: start;
+}
+
+.table tbody th {
+  font-weight: inherit;
+}
+
+.table td:nth-child(2),
+.table td:nth-child(3) {
+  font-variant-numeric: tabular-nums;
+}

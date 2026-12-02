@@ -1,0 +1,189 @@
+import { Column, Row, StatusLight, Text, useTheme } from '@umami/react-zen';
+import type { ChartData, ChartOptions } from 'chart.js';
+import { useFormatter, useTranslations } from 'next-intl';
+import { useCallback, useId, useMemo } from 'react';
+import { Chart } from '@/components/charts/Chart';
+import type { SearchConsoleData } from '@/components/hooks';
+import { getThemeColors } from '@/lib/colors';
+import styles from './SearchConsoleHourlyChart.module.css';
+
+const HOUR = 60 * 60 * 1000;
+
+export function SearchConsoleHourlyChart({
+  data,
+  timezone,
+}: {
+  data: SearchConsoleData;
+  timezone: string;
+}) {
+  const t = useTranslations('searchConsole');
+  const intl = useFormatter();
+  const { theme } = useTheme();
+  const captionId = useId();
+  const { colors } = useMemo(() => getThemeColors(theme), [theme]);
+  const axisColor = theme === 'dark' ? '#a3a3a3' : '#525252';
+  const cutoff = Date.parse(data.firstIncompleteHour ?? '');
+  const hours = useMemo(
+    () =>
+      data.rows
+        .map(({ key, clicks, impressions }) => {
+          const time = Date.parse(key);
+          return { time, clicks, impressions, provisional: time >= cutoff };
+        })
+        .filter(({ time }) => Number.isFinite(time))
+        .sort((a, b) => a.time - b.time),
+    [cutoff, data.rows],
+  );
+  const hasProvisionalHours = hours.some(({ provisional }) => provisional);
+  const series = useMemo(
+    () => [
+      { key: 'clicks' as const, label: t('clicks'), color: axisColor },
+      { key: 'impressions' as const, label: t('impressions'), color: colors.theme.primary },
+    ],
+    [axisColor, colors, t],
+  );
+  const chartData: ChartData<'line', { x: number; y: number }[]> = useMemo(
+    () => ({
+      datasets: series.map(({ key, label, color }) => ({
+        label,
+        data: hours.map(hour => ({ x: hour.time, y: hour[key] })),
+        borderColor: color,
+        backgroundColor: color,
+        borderWidth: 2,
+        pointRadius: hours.map(({ provisional }) => (provisional ? 4 : 3)),
+        pointStyle: hours.map(({ provisional }) => (provisional ? 'rectRot' : 'circle')),
+        pointHitRadius: 8,
+        spanGaps: HOUR,
+        segment: {
+          borderDash: ({ p1DataIndex }) => (hours[p1DataIndex]?.provisional ? [5, 4] : undefined),
+        },
+      })),
+    }),
+    [hours, series],
+  );
+  const formatHour = useCallback(
+    (time: number) =>
+      intl.dateTime(time, {
+        timeZone: timezone,
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZoneName: 'short',
+      }),
+    [intl, timezone],
+  );
+  const chartOptions: ChartOptions = useMemo(() => {
+    const padding = hours.length === 1 ? HOUR : 0;
+
+    return {
+      animation: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: items => {
+              const hour = hours[items[0]?.dataIndex];
+
+              if (!hour) return '';
+
+              const time = formatHour(hour.time);
+
+              return hour.provisional ? `${time} · ${t('provisionalHour')}` : time;
+            },
+          },
+        },
+      },
+      scales: {
+        x: {
+          type: 'linear',
+          min: hours.length ? hours[0].time - padding : undefined,
+          max: hours.length ? hours.at(-1).time + padding : undefined,
+          offset: true,
+          grid: { display: false },
+          border: { color: colors.chart.line },
+          ticks: {
+            stepSize: HOUR,
+            maxTicksLimit: 8,
+            maxRotation: 0,
+            color: axisColor,
+            callback: time =>
+              intl.dateTime(Number(time), {
+                timeZone: timezone,
+                hour: 'numeric',
+                minute: '2-digit',
+              }),
+          },
+        },
+        y: {
+          beginAtZero: true,
+          grid: { color: colors.chart.line },
+          border: { color: colors.chart.line },
+          ticks: { precision: 0, color: axisColor },
+        },
+      },
+    };
+  }, [axisColor, colors, formatHour, hours, intl, t, timezone]);
+
+  return (
+    <Column gap="4">
+      <Chart
+        role="img"
+        aria-label={t('hourlyChartLabel')}
+        aria-describedby={hasProvisionalHours ? captionId : undefined}
+        type="line"
+        chartData={chartData}
+        chartOptions={chartOptions}
+        updateMode="none"
+        showLegend={false}
+        className={styles.plot}
+      />
+      <Row gap="4" wrap="wrap" justifyContent="center" alignItems="center">
+        {series.map(({ key, label, color }) => (
+          <StatusLight key={key} color={color}>
+            <Text size="sm">{label}</Text>
+          </StatusLight>
+        ))}
+        {hasProvisionalHours && (
+          <Text id={captionId} size="sm" color="muted">
+            {t('provisionalChartLegend')}
+          </Text>
+        )}
+      </Row>
+      <details className={styles.details}>
+        <summary>{t('hourlyTable')}</summary>
+        <table className={styles.table} aria-label={t('hourlyTable')}>
+          <thead>
+            <tr>
+              <th scope="col">{t('hour')}</th>
+              <th scope="col">{t('clicks')}</th>
+              <th scope="col">{t('impressions')}</th>
+              <th scope="col">{t('hourStatus')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {hours.map(({ time, clicks, impressions, provisional }) => (
+              <tr key={time}>
+                <th scope="row">
+                  <time dateTime={new Date(time).toISOString()}>{formatHour(time)}</time>
+                </th>
+                <td>{intl.number(clicks)}</td>
+                <td>{intl.number(impressions)}</td>
+                <td>
+                  {t(
+                    Number.isFinite(cutoff)
+                      ? provisional
+                        ? 'provisionalHour'
+                        : 'finalHour'
+                      : 'hourStatusNotReported',
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </Column>
+  );
+}
