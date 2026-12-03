@@ -619,7 +619,6 @@
     "actions": "Acciones en la ficha",
     "visibility": "Visibilidad de la ficha",
     "comparisonPeriod": "Comparado con {period}",
-    "previousValue": "Antes: {count, number}",
     "comparisonLoading": "Cargando el período anterior…",
     "comparisonUnavailable": "Comparación con el período anterior no disponible.",
     "openGoals": "Abrir Metas"

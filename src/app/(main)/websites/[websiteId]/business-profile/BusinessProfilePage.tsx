@@ -23,38 +23,31 @@ import { Panel } from '@/components/common/Panel';
 import { useApi, useLocale, useNavigation, useTimezone } from '@/components/hooks';
 import { ArrowRight, ChevronDown } from '@/components/icons';
 import { DateFilter } from '@/components/input/DateFilter';
-import { ChangeLabel } from '@/components/metrics/ChangeLabel';
 import { MetricCard } from '@/components/metrics/MetricCard';
 import { MetricsBar } from '@/components/metrics/MetricsBar';
+import {
+  type BusinessProfilePeriod,
+  getPreviousBusinessProfilePeriod,
+} from '@/lib/business-profile/period';
 import type {
   BusinessProfileReport,
   BusinessProfileReportList,
 } from '@/lib/business-profile/schema';
-import { getCompareDate, getDateRangeValue, parseDateRange } from '@/lib/date';
+import { getDateRangeValue, parseDateRange } from '@/lib/date';
 import styles from './BusinessProfilePage.module.css';
 
 const DEFAULT_LIVE_PERIOD = '30day';
 const LIVE_REFRESH_INTERVAL = 5 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
+const LIVE_REPORT_OPTIONS = {
+  retry: false,
+  staleTime: LIVE_REFRESH_INTERVAL,
+  refetchInterval: LIVE_REFRESH_INTERVAL,
+  refetchIntervalInBackground: false,
+  refetchOnWindowFocus: true,
+} as const;
 const ACTIONS = ['websiteClicks', 'callClicks', 'directions'] as const;
 
-type ReportPeriod = Pick<BusinessProfileReport, 'startDate' | 'endDate'>;
-
-function previousPeriod(period: ReportPeriod): ReportPeriod | undefined {
-  // UTC anchors preserve the number of calendar days across daylight-saving transitions.
-  const { startDate, endDate } = getCompareDate(
-    'prev',
-    new Date(period.startDate),
-    new Date(Date.parse(period.endDate) + DAY_MS - 1),
-  );
-
-  if (startDate && endDate) {
-    return {
-      startDate: startDate.toISOString().slice(0, 10),
-      endDate: endDate.toISOString().slice(0, 10),
-    };
-  }
-}
+type LiveReportPeriod = BusinessProfilePeriod & { selectedEndDate: string };
 
 export function BusinessProfilePage({ websiteId }: { websiteId: string }) {
   const t = useTranslations('businessProfile');
@@ -118,15 +111,12 @@ function LiveBusinessProfile({
       ? parsedPeriod
       : parseDateRange(DEFAULT_LIVE_PERIOD, undefined, locale, timezone);
   const startDate = format(period.startDate, 'yyyy-MM-dd');
-  const endDate = format(period.endDate > today ? today : period.endDate, 'yyyy-MM-dd');
+  const selectedEndDate = format(period.endDate, 'yyyy-MM-dd');
+  const endDate = period.endDate > today ? format(today, 'yyyy-MM-dd') : selectedEndDate;
   const live = useQuery<BusinessProfileReportList>({
     queryKey: ['business-profile', websiteId, startDate, endDate],
     queryFn: () => get(`/websites/${websiteId}/business-profile`, { startDate, endDate }),
-    retry: false,
-    staleTime: LIVE_REFRESH_INTERVAL,
-    refetchInterval: LIVE_REFRESH_INTERVAL,
-    refetchIntervalInBackground: false,
-    refetchOnWindowFocus: true,
+    ...LIVE_REPORT_OPTIONS,
   });
   const report = live.data?.liveReport;
 
@@ -157,7 +147,7 @@ function LiveBusinessProfile({
           <ProfileReport
             websiteId={websiteId}
             report={report}
-            selectedPeriod={{ startDate, endDate }}
+            selectedPeriod={{ startDate, endDate, selectedEndDate }}
           />
         ) : (
           <SavedBusinessProfile websiteId={websiteId} reports={reports} />
@@ -224,7 +214,7 @@ function ProfileReport({
 }: {
   websiteId: string;
   report: BusinessProfileReport;
-  selectedPeriod?: ReportPeriod;
+  selectedPeriod?: LiveReportPeriod;
 }) {
   const t = useTranslations('businessProfile');
   const intl = useFormatter();
@@ -234,21 +224,25 @@ function ProfileReport({
   const live = !!selectedPeriod;
   const empty = live && Object.values(report.metrics).every(value => value === null);
   const prior =
-    live && ACTIONS.some(metric => report.metrics[metric] !== null)
-      ? previousPeriod(report)
+    selectedPeriod && ACTIONS.some(metric => report.metrics[metric] !== null)
+      ? getPreviousBusinessProfilePeriod(
+          { startDate: selectedPeriod.startDate, endDate: selectedPeriod.selectedEndDate },
+          report.endDate,
+        )
       : undefined;
   const comparison = useQuery<BusinessProfileReportList>({
     queryKey: ['business-profile', websiteId, prior?.startDate, prior?.endDate],
     queryFn: () => get(`/websites/${websiteId}/business-profile`, prior),
     enabled: !!prior,
-    retry: false,
-    staleTime: LIVE_REFRESH_INTERVAL,
+    ...LIVE_REPORT_OPTIONS,
   });
   const priorReport = comparison.data?.liveReport;
   const priorMetrics =
-    priorReport && priorReport.endDate === prior?.endDate ? priorReport.metrics : undefined;
+    prior && priorReport?.startDate === prior.startDate && priorReport.endDate === prior.endDate
+      ? priorReport.metrics
+      : undefined;
 
-  const formatPeriod = ({ startDate, endDate }: ReportPeriod) =>
+  const formatPeriod = ({ startDate, endDate }: BusinessProfilePeriod) =>
     intl.dateTimeRange(new Date(startDate), new Date(endDate), {
       dateStyle: 'medium',
       timeZone: 'UTC',
@@ -331,18 +325,8 @@ function ProfileReport({
                       unavailableLabel={t('notAvailable')}
                       formatValue={value => intl.number(Math.round(value))}
                       wrapLabel
-                      footer={
-                        delta !== undefined && (
-                          <Row alignItems="center" gap="2" wrap="wrap">
-                            <ChangeLabel value={delta} size="xs">
-                              {intl.number(delta, { signDisplay: 'exceptZero' })}
-                            </ChangeLabel>
-                            <Text color="muted" size="sm">
-                              {t('previousValue', { count: previous })}
-                            </Text>
-                          </Row>
-                        )
-                      }
+                      change={delta}
+                      showChange={delta !== undefined}
                     />
                   );
                 })}

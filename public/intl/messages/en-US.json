@@ -619,7 +619,6 @@
     "actions": "Profile actions",
     "visibility": "Profile visibility",
     "comparisonPeriod": "Compared with {period}",
-    "previousValue": "Previously {count, number}",
     "comparisonLoading": "Loading the previous period…",
     "comparisonUnavailable": "Previous period comparison unavailable.",
     "openGoals": "Open Goals"
