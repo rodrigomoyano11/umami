@@ -609,19 +609,17 @@
     "directions": "Solicitudes de indicaciones",
     "totalViews": "Vistas totales",
     "viewsByDevice": "Vistas por dispositivo",
-    "surface": "Servicio de Google",
+    "surface": "Servicio",
     "mobile": "Móvil",
     "desktop": "Computadora",
     "googleSearch": "Búsqueda de Google",
     "googleMaps": "Google Maps",
     "notAvailable": "No disponible",
-    "openSearches": "Abrir Búsquedas",
     "actions": "Acciones en la ficha",
     "visibility": "Visibilidad de la ficha",
     "comparisonPeriod": "Comparado con {period}",
     "comparisonLoading": "Cargando el período anterior…",
-    "comparisonUnavailable": "Comparación con el período anterior no disponible.",
-    "openGoals": "Abrir Metas"
+    "comparisonUnavailable": "Comparación con el período anterior no disponible."
   },
   "searchConsole": {
     "description": "Descubre qué búsquedas de Google traen visitantes a tu sitio web.",

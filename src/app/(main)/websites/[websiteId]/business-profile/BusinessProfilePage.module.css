@@ -18,8 +18,7 @@
   font-size: max(1rem, 1em);
 }
 
-.input:focus-visible,
-.action:focus-visible {
+.input:focus-visible {
   outline: 2px solid var(--zen-focus-ring);
   outline-offset: 2px;
 }
@@ -80,15 +79,4 @@
   .metricLayout {
     --profile-action-columns: repeat(3, minmax(0, 1fr));
   }
-}
-
-.action {
-  display: inline-flex;
-  min-block-size: 3rem;
-  align-items: center;
-  gap: 0.375rem;
-  color: var(--zen-fg);
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
 }

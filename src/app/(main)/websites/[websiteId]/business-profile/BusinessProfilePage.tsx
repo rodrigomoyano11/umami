@@ -6,7 +6,6 @@ import {
   DataColumn,
   DataTable,
   Heading,
-  Icon,
   Row,
   Tab,
   TabList,
@@ -17,11 +16,10 @@ import {
 import { format } from 'date-fns';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
-import Link from '@/components/common/Link';
 import { LoadingPanel } from '@/components/common/LoadingPanel';
 import { Panel } from '@/components/common/Panel';
 import { useApi, useLocale, useNavigation, useTimezone } from '@/components/hooks';
-import { ArrowRight, ChevronDown } from '@/components/icons';
+import { ChevronDown } from '@/components/icons';
 import { DateFilter } from '@/components/input/DateFilter';
 import { MetricCard } from '@/components/metrics/MetricCard';
 import { MetricsBar } from '@/components/metrics/MetricsBar';
@@ -33,7 +31,7 @@ import type {
   BusinessProfileReport,
   BusinessProfileReportList,
 } from '@/lib/business-profile/schema';
-import { getDateRangeValue, parseDateRange } from '@/lib/date';
+import { parseDateRange } from '@/lib/date';
 import styles from './BusinessProfilePage.module.css';
 
 const DEFAULT_LIVE_PERIOD = '30day';
@@ -219,7 +217,6 @@ function ProfileReport({
   const t = useTranslations('businessProfile');
   const intl = useFormatter();
   const { timezone } = useTimezone();
-  const { renderUrl } = useNavigation();
   const { get, useQuery } = useApi();
   const live = !!selectedPeriod;
   const empty = live && Object.values(report.metrics).every(value => value === null);
@@ -256,17 +253,6 @@ function ProfileReport({
     metric => report.metrics[metric] !== null && priorMetrics?.[metric] != null,
   );
   const displayPeriod = selectedPeriod ?? report;
-  const date = getDateRangeValue(
-    new Date(`${displayPeriod.startDate}T00:00:00`),
-    new Date(`${displayPeriod.endDate}T23:59:59.999`),
-  );
-  const linkedPeriod = {
-    date,
-    offset: undefined,
-    unit: undefined,
-    search: undefined,
-    page: undefined,
-  };
 
   return (
     <>
@@ -336,26 +322,6 @@ function ProfileReport({
           <ProfileVisibility metrics={report.metrics} />
         </>
       )}
-      <Row gap="4" wrap="wrap">
-        <Link
-          href={renderUrl(`/websites/${websiteId}/search-console`, linkedPeriod)}
-          className={styles.action}
-        >
-          {t('openSearches')}
-          <Icon size="sm">
-            <ArrowRight aria-hidden="true" />
-          </Icon>
-        </Link>
-        <Link
-          href={renderUrl(`/websites/${websiteId}/goals`, linkedPeriod)}
-          className={styles.action}
-        >
-          {t('openGoals')}
-          <Icon size="sm">
-            <ArrowRight aria-hidden="true" />
-          </Icon>
-        </Link>
-      </Row>
     </>
   );
 }

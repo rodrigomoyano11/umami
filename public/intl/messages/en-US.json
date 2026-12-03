@@ -609,19 +609,17 @@
     "directions": "Directions requests",
     "totalViews": "Total views",
     "viewsByDevice": "Views by device",
-    "surface": "Google service",
+    "surface": "Service",
     "mobile": "Mobile",
     "desktop": "Desktop",
     "googleSearch": "Google Search",
     "googleMaps": "Google Maps",
     "notAvailable": "Unavailable",
-    "openSearches": "Open Searches",
     "actions": "Profile actions",
     "visibility": "Profile visibility",
     "comparisonPeriod": "Compared with {period}",
     "comparisonLoading": "Loading the previous period…",
-    "comparisonUnavailable": "Previous period comparison unavailable.",
-    "openGoals": "Open Goals"
+    "comparisonUnavailable": "Previous period comparison unavailable."
   },
   "searchConsole": {
     "description": "See which Google searches bring visitors to your website.",

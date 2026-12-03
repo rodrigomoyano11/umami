@@ -93,8 +93,7 @@ Set these variables on the Umami server:
 The report uses the configured `GOOGLE_SEARCH_CONSOLE_WEBSITE_ID` and reads only the
 Performance API endpoint for the configured location. Previously saved periods remain
 available as historical reports. The live report shows the last date covered by Google
-and compares profile actions with the preceding period of the same length. The report
-links to Searches and Goals using the selected dates.
+and compares profile actions with the preceding period of the same length.
 
 ### Build the Application
 
