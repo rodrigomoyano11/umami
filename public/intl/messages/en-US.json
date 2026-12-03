@@ -595,8 +595,6 @@
     "period": "Period",
     "savedPeriod": "Saved period",
     "savedSource": "Google Business Profile snapshot saved on {queriedAt}.",
-    "livePeriod": "Selected period · {period}",
-    "lastChecked": "Last checked for data on <time>{dateTime}</time>",
     "liveNotConfigured": "The automatic connection to Google Business Profile hasn’t been configured yet.",
     "liveUnavailable": "Google Business Profile data couldn’t be loaded. Try again.",
     "liveRefreshFailed": "The latest refresh failed. The report shows the last data retrieved for this period.",

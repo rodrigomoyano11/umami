@@ -45,8 +45,6 @@ const LIVE_REPORT_OPTIONS = {
 } as const;
 const ACTIONS = ['websiteClicks', 'callClicks', 'directions'] as const;
 
-type LiveReportPeriod = BusinessProfilePeriod & { selectedEndDate: string };
-
 export function BusinessProfilePage({ websiteId }: { websiteId: string }) {
   const t = useTranslations('businessProfile');
   const { get, useQuery } = useApi();
@@ -94,6 +92,7 @@ function LiveBusinessProfile({
   reports: BusinessProfileReport[];
 }) {
   const t = useTranslations('businessProfile');
+  const intl = useFormatter();
   const { locale } = useLocale();
   const { timezone } = useTimezone();
   const { get, useQuery } = useApi();
@@ -117,18 +116,39 @@ function LiveBusinessProfile({
     ...LIVE_REPORT_OPTIONS,
   });
   const report = live.data?.liveReport;
+  const dataThrough =
+    report &&
+    report.endDate < endDate &&
+    Object.values(report.metrics).some(value => value !== null)
+      ? report.endDate
+      : undefined;
 
   return (
     <Column gap="4">
-      <Row alignItems="center" justifyContent="space-between" gap="3" wrap="wrap">
+      <Row alignItems="start" justifyContent="space-between" gap="3" wrap="wrap">
         <Heading size="2xl">{t('title')}</Heading>
-        <DateFilter
-          className={styles.livePeriod}
-          buttonProps={{ 'aria-label': t('period') }}
-          value={period.value}
-          showAllTime={false}
-          onChange={date => router.push(updateParams({ date, offset: undefined, unit: undefined }))}
-        />
+        <Column gap="1" alignItems="end" maxWidth="100%">
+          <DateFilter
+            className={styles.livePeriod}
+            buttonProps={{ 'aria-label': t('period') }}
+            value={period.value}
+            showAllTime={false}
+            onChange={date =>
+              router.push(updateParams({ date, offset: undefined, unit: undefined }))
+            }
+          />
+          {dataThrough && (
+            <Text color="muted" size="sm" role="status">
+              {t.rich('liveAvailableThrough', {
+                time: chunks => <time dateTime={dataThrough}>{chunks}</time>,
+                date: intl.dateTime(new Date(dataThrough), {
+                  dateStyle: 'medium',
+                  timeZone: 'UTC',
+                }),
+              })}
+            </Text>
+          )}
+        </Column>
       </Row>
       <div className={styles.liveStatus} role="status">
         {live.isError && (
@@ -145,7 +165,7 @@ function LiveBusinessProfile({
           <ProfileReport
             websiteId={websiteId}
             report={report}
-            selectedPeriod={{ startDate, endDate, selectedEndDate }}
+            selectedPeriod={{ startDate, endDate: selectedEndDate }}
           />
         ) : (
           <SavedBusinessProfile websiteId={websiteId} reports={reports} />
@@ -212,7 +232,7 @@ function ProfileReport({
 }: {
   websiteId: string;
   report: BusinessProfileReport;
-  selectedPeriod?: LiveReportPeriod;
+  selectedPeriod?: BusinessProfilePeriod;
 }) {
   const t = useTranslations('businessProfile');
   const intl = useFormatter();
@@ -222,10 +242,7 @@ function ProfileReport({
   const empty = live && Object.values(report.metrics).every(value => value === null);
   const prior =
     selectedPeriod && ACTIONS.some(metric => report.metrics[metric] !== null)
-      ? getPreviousBusinessProfilePeriod(
-          { startDate: selectedPeriod.startDate, endDate: selectedPeriod.selectedEndDate },
-          report.endDate,
-        )
+      ? getPreviousBusinessProfilePeriod(selectedPeriod, report.endDate)
       : undefined;
   const comparison = useQuery<BusinessProfileReportList>({
     queryKey: ['business-profile', websiteId, prior?.startDate, prior?.endDate],
@@ -244,49 +261,26 @@ function ProfileReport({
       dateStyle: 'medium',
       timeZone: 'UTC',
     });
-  const queriedAt = intl.dateTime(new Date(report.importedAt), {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: timezone,
-  });
   const hasComparison = ACTIONS.some(
     metric => report.metrics[metric] !== null && priorMetrics?.[metric] != null,
   );
-  const displayPeriod = selectedPeriod ?? report;
 
   return (
     <>
-      {!live && <Heading size="lg">{report.businessName}</Heading>}
-      <Row gap="4" wrap="wrap" alignItems="center">
-        {live ? (
-          <>
-            <Text color="muted" size="sm">
-              {t('livePeriod', { period: formatPeriod(displayPeriod) })}
-            </Text>
-            {!empty && (
-              <Text color="muted" size="sm">
-                {t.rich('liveAvailableThrough', {
-                  time: chunks => <time dateTime={report.endDate}>{chunks}</time>,
-                  date: intl.dateTime(new Date(report.endDate), {
-                    dateStyle: 'medium',
-                    timeZone: 'UTC',
-                  }),
-                })}
-              </Text>
-            )}
-            <Text color="muted" size="sm">
-              {t.rich('lastChecked', {
-                time: chunks => <time dateTime={report.importedAt}>{chunks}</time>,
-                dateTime: queriedAt,
-              })}
-            </Text>
-          </>
-        ) : (
+      {!live && (
+        <Column gap="2">
+          <Heading size="lg">{report.businessName}</Heading>
           <Text color="muted" size="sm">
-            {t('savedSource', { queriedAt })}
+            {t('savedSource', {
+              queriedAt: intl.dateTime(new Date(report.importedAt), {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+                timeZone: timezone,
+              }),
+            })}
           </Text>
-        )}
-      </Row>
+        </Column>
+      )}
       {empty ? (
         <Panel>
           <Text>{t('liveEmpty')}</Text>
