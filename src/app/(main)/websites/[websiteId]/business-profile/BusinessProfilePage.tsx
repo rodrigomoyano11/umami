@@ -93,8 +93,7 @@ function LiveBusinessProfile({
   const { timezone } = useTimezone();
   const { get, useQuery } = useApi();
   const { router, updateParams, query } = useNavigation();
-  const selectedPeriod =
-    query.date && !query.date.endsWith(':all') ? query.date : DEFAULT_LIVE_PERIOD;
+  const selectedPeriod = query.date?.replace(/:all$/, '') || DEFAULT_LIVE_PERIOD;
   const parsedPeriod = parseDateRange(selectedPeriod, undefined, locale, timezone);
   const today = parseDateRange('0day', undefined, locale, timezone).endDate;
   const basePeriod =

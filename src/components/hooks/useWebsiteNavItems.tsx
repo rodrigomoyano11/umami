@@ -16,6 +16,7 @@ import {
 } from '@/components/icons';
 import { Funnel, Gauge, Lightning, Magnet, Money, Network, Path, Target } from '@/components/svg';
 import { useConfig } from './useConfig';
+import { useDateRange } from './useDateRange';
 import { useMessages } from './useMessages';
 import { useNavigation } from './useNavigation';
 
@@ -27,20 +28,23 @@ export function useWebsiteNavItems(websiteId: string) {
     renderUrl,
   } = useNavigation();
   const config = useConfig();
+  const { dateRange } = useDateRange({ ignoreOffset: true });
+  const websitePath = `/websites/${websiteId}`;
+  const fromSearches = pathname.endsWith(`${websitePath}/search-console`);
   const resetParams = {
     search: undefined,
     page: undefined,
   };
 
-  const renderPath = (path: string, defaultDate?: string) =>
-    renderUrl(`/websites/${websiteId}${path}`, {
+  const renderPath = (path: string, selectedDate = date) =>
+    renderUrl(`${websitePath}${path}`, {
       ...resetParams,
       event: undefined,
       compare: undefined,
       view: undefined,
       unit: undefined,
       excludeBounce: undefined,
-      ...(!date && defaultDate ? { date: defaultDate } : {}),
+      date: selectedDate,
     });
 
   const items = [
@@ -83,7 +87,10 @@ export function useWebsiteNavItems(websiteId: string) {
                 id: 'search-console',
                 label: t('searchConsole.searches'),
                 icon: <Search />,
-                path: renderPath('/search-console', config?.cloudMode ? undefined : '30day'),
+                path: renderPath(
+                  '/search-console',
+                  date || (config?.cloudMode ? undefined : '30day'),
+                ),
               },
             ]
           : []),
@@ -93,7 +100,7 @@ export function useWebsiteNavItems(websiteId: string) {
                 id: 'business-profile',
                 label: t('businessProfile.nav'),
                 icon: <MapPin />,
-                path: renderPath('/business-profile'),
+                path: renderPath('/business-profile', fromSearches ? dateRange.value : date),
               },
             ]
           : []),
