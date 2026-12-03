@@ -30,6 +30,21 @@ test('shows the final metric and percentage immediately with reduced motion', ()
   expect(screen.getByText('50%')).toBeInTheDocument();
 });
 
+test('keeps a missing metric distinct from a measured zero', () => {
+  const { rerender } = render(
+    <MetricCard value={null} unavailableLabel="Unavailable" showChange />,
+  );
+
+  expect(screen.getByText('Unavailable')).toBeInTheDocument();
+  expect(screen.queryByText('0%')).not.toBeInTheDocument();
+
+  rerender(<MetricCard value={0} unavailableLabel="Unavailable" showChange />);
+
+  expect(screen.getByText('0')).toBeInTheDocument();
+  expect(screen.getByText('0%')).toBeInTheDocument();
+  expect(screen.queryByText('Unavailable')).not.toBeInTheDocument();
+});
+
 test('shows final list counts and percentages with reduced motion', () => {
   const { rerender } = render(
     <ListTable

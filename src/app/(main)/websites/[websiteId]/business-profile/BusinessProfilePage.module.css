@@ -19,9 +19,7 @@
 }
 
 .input:focus-visible,
-.action:focus-visible,
-.tableRegion:focus-visible,
-.deviceSummary:focus-visible {
+.action:focus-visible {
   outline: 2px solid var(--zen-focus-ring);
   outline-offset: 2px;
 }
@@ -65,94 +63,23 @@
   }
 }
 
-/* Use the report width so the sidebar cannot strand one of the actions on a second row. */
-.actionMetrics,
-.visibilityMetrics {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1px;
-  margin: 0;
-  padding: 1px;
-  border-radius: 0.5rem;
-  background: var(--zen-border);
-  overflow: clip;
+.livePeriod {
+  min-inline-size: min(100%, 12rem);
+  max-inline-size: 100%;
 }
 
-.metric {
-  flex: 1 1 9rem;
-  min-inline-size: 0;
-  padding: 0.875rem 1rem;
-  background: var(--zen-surface);
-}
-
-.actionMetrics {
+.actions {
   container-type: inline-size;
 }
 
-.actionMetrics .metric {
-  flex-basis: 100%;
+.metricLayout {
+  --profile-action-columns: minmax(0, 1fr);
 }
 
-@container (inline-size >= 30rem) {
-  .actionMetrics .metric {
-    flex-basis: 0;
+@container (inline-size >= 34rem) {
+  .metricLayout {
+    --profile-action-columns: repeat(3, minmax(0, 1fr));
   }
-}
-
-.metric dt {
-  margin-block-end: 0.35rem;
-  color: var(--zen-fg-muted);
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
-}
-
-.metric dd {
-  margin: 0;
-  color: var(--zen-fg);
-  font-size: 1.375rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.visibilityMetrics .metric dd {
-  font-size: 1.125rem;
-}
-
-.change {
-  display: block;
-  margin-block-start: 0.25rem;
-  color: var(--zen-fg-muted);
-  font-size: 0.875rem;
-  font-weight: 400;
-}
-
-.deviceSummary {
-  inline-size: fit-content;
-  padding-block: 0.625rem;
-  cursor: pointer;
-  font-weight: 500;
-}
-
-.tableRegion {
-  max-inline-size: 100%;
-  overflow-x: auto;
-}
-
-.table {
-  inline-size: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-
-.table th,
-.table td {
-  padding: 0.625rem 0.5rem;
-  border-block-end: 1px solid var(--zen-border);
-  text-align: end;
-}
-
-.table th:first-child {
-  text-align: start;
 }
 
 .action {

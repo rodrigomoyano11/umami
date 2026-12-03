@@ -1,6 +1,19 @@
 'use client';
 
-import { Button, Column, Heading, Icon, Row, Text } from '@umami/react-zen';
+import {
+  Button,
+  Column,
+  DataColumn,
+  DataTable,
+  Heading,
+  Icon,
+  Row,
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
+  Text,
+} from '@umami/react-zen';
 import { format } from 'date-fns';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
@@ -10,6 +23,9 @@ import { Panel } from '@/components/common/Panel';
 import { useApi, useLocale, useNavigation, useTimezone } from '@/components/hooks';
 import { ArrowRight, ChevronDown } from '@/components/icons';
 import { DateFilter } from '@/components/input/DateFilter';
+import { ChangeLabel } from '@/components/metrics/ChangeLabel';
+import { MetricCard } from '@/components/metrics/MetricCard';
+import { MetricsBar } from '@/components/metrics/MetricsBar';
 import type {
   BusinessProfileReport,
   BusinessProfileReportList,
@@ -52,9 +68,9 @@ export function BusinessProfilePage({ websiteId }: { websiteId: string }) {
 
   return (
     <Column gap="4">
-      <Heading size="2xl">{t('title')}</Heading>
       {profile.isError && !profile.data ? (
         <Panel>
+          <Heading size="2xl">{t('title')}</Heading>
           <Text role="status">{t('loadFailed')}</Text>
           <div>
             <Button onPress={() => void profile.refetch()}>{t('retry')}</Button>
@@ -66,6 +82,7 @@ export function BusinessProfilePage({ websiteId }: { websiteId: string }) {
             <LiveBusinessProfile websiteId={websiteId} reports={reports} />
           ) : (
             <Column gap="4">
+              <Heading size="2xl">{t('title')}</Heading>
               <Panel>
                 <Text role="status">{t('liveNotConfigured')}</Text>
               </Panel>
@@ -115,13 +132,16 @@ function LiveBusinessProfile({
 
   return (
     <Column gap="4">
-      <DateFilter
-        className={styles.period}
-        label={t('period')}
-        value={period.value}
-        showAllTime={false}
-        onChange={date => router.push(updateParams({ date, offset: undefined, unit: undefined }))}
-      />
+      <Row alignItems="center" justifyContent="space-between" gap="3" wrap="wrap">
+        <Heading size="2xl">{t('title')}</Heading>
+        <DateFilter
+          className={styles.livePeriod}
+          buttonProps={{ 'aria-label': t('period') }}
+          value={period.value}
+          showAllTime={false}
+          onChange={date => router.push(updateParams({ date, offset: undefined, unit: undefined }))}
+        />
+      </Row>
       <div className={styles.liveStatus} role="status">
         {live.isError && (
           <Panel>
@@ -197,28 +217,6 @@ function SavedBusinessProfile({
   );
 }
 
-function ReportMetrics({
-  values,
-  secondary = false,
-}: {
-  values: { label: string; value: string; change?: string }[];
-  secondary?: boolean;
-}) {
-  return (
-    <dl className={secondary ? styles.visibilityMetrics : styles.actionMetrics}>
-      {values.map(({ label, value, change }) => (
-        <div key={label} className={styles.metric}>
-          <dt>{label}</dt>
-          <dd>
-            {value}
-            {change && <span className={styles.change}>{change}</span>}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 function ProfileReport({
   websiteId,
   report,
@@ -233,7 +231,6 @@ function ProfileReport({
   const { timezone } = useTimezone();
   const { renderUrl } = useNavigation();
   const { get, useQuery } = useApi();
-  const captionId = useId();
   const live = !!selectedPeriod;
   const empty = live && Object.values(report.metrics).every(value => value === null);
   const prior =
@@ -251,12 +248,6 @@ function ProfileReport({
   const priorMetrics =
     priorReport && priorReport.endDate === prior?.endDate ? priorReport.metrics : undefined;
 
-  const { searchMobile, searchDesktop, mapsMobile, mapsDesktop } = report.metrics;
-  const searchViews =
-    searchMobile === null || searchDesktop === null ? null : searchMobile + searchDesktop;
-  const mapsViews = mapsMobile === null || mapsDesktop === null ? null : mapsMobile + mapsDesktop;
-  const formatCount = (count: number | null) =>
-    count === null ? t('notAvailable') : intl.number(count);
   const formatPeriod = ({ startDate, endDate }: ReportPeriod) =>
     intl.dateTimeRange(new Date(startDate), new Date(endDate), {
       dateStyle: 'medium',
@@ -267,19 +258,9 @@ function ProfileReport({
     timeStyle: 'short',
     timeZone: timezone,
   });
-  const actions = ACTIONS.map(metric => {
-    const current = report.metrics[metric];
-    const previous = priorMetrics?.[metric];
-    return {
-      label: t(metric),
-      value: formatCount(current),
-      change:
-        current === null || previous == null
-          ? undefined
-          : intl.number(current - previous, { signDisplay: 'exceptZero' }),
-    };
-  });
-  const hasComparison = actions.some(action => action.change !== undefined);
+  const hasComparison = ACTIONS.some(
+    metric => report.metrics[metric] !== null && priorMetrics?.[metric] != null,
+  );
   const displayPeriod = selectedPeriod ?? report;
   const date = getDateRangeValue(
     new Date(`${displayPeriod.startDate}T00:00:00`),
@@ -295,30 +276,33 @@ function ProfileReport({
 
   return (
     <>
-      <Panel
-        title={report.businessName}
-        description={
-          live
+      {!live && <Heading size="lg">{report.businessName}</Heading>}
+      <Row gap="3" wrap="wrap" alignItems="center">
+        <Text color="muted" size="sm">
+          {live
             ? t('liveSource', { period: formatPeriod(displayPeriod), queriedAt })
-            : t('savedSource', { queriedAt })
-        }
-      >
-        {empty ? (
+            : t('savedSource', { queriedAt })}
+        </Text>
+        {live && !empty && (
+          <Text color="muted" size="sm">
+            {t.rich('liveAvailableThrough', {
+              time: chunks => <time dateTime={report.endDate}>{chunks}</time>,
+              date: intl.dateTime(new Date(report.endDate), {
+                dateStyle: 'medium',
+                timeZone: 'UTC',
+              }),
+            })}
+          </Text>
+        )}
+      </Row>
+      {empty ? (
+        <Panel>
           <Text>{t('liveEmpty')}</Text>
-        ) : (
-          <Column gap="4">
-            {live && (
-              <Text color="muted" size="sm">
-                {t.rich('liveAvailableThrough', {
-                  time: chunks => <time dateTime={report.endDate}>{chunks}</time>,
-                  date: intl.dateTime(new Date(report.endDate), {
-                    dateStyle: 'medium',
-                    timeZone: 'UTC',
-                  }),
-                })}
-              </Text>
-            )}
-            <Column gap="2">
+        </Panel>
+      ) : (
+        <>
+          <Column gap="2" className={styles.actions}>
+            <Row gap="3" wrap="wrap" justifyContent="space-between" alignItems="center">
               <Heading as="h3" size="lg">
                 {t('actions')}
               </Heading>
@@ -331,56 +315,43 @@ function ProfileReport({
                       : t('comparisonUnavailable')}
                 </Text>
               )}
-              <ReportMetrics values={actions} />
-            </Column>
-            <Column gap="2">
-              <Heading as="h3" size="lg">
-                {t('visibility')}
-              </Heading>
-              <ReportMetrics
-                secondary
-                values={[
-                  { label: t('searchViews'), value: formatCount(searchViews) },
-                  { label: t('mapsViews'), value: formatCount(mapsViews) },
-                ]}
-              />
-              <details>
-                <summary id={captionId} className={styles.deviceSummary}>
-                  {t('viewsByDevice')}
-                </summary>
-                <div
-                  className={styles.tableRegion}
-                  role="region"
-                  tabIndex={0}
-                  aria-labelledby={captionId}
-                >
-                  <table className={styles.table} aria-labelledby={captionId}>
-                    <thead>
-                      <tr>
-                        <th scope="col">{t('surface')}</th>
-                        <th scope="col">{t('mobile')}</th>
-                        <th scope="col">{t('desktop')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <th scope="row">{t('googleSearch')}</th>
-                        <td>{formatCount(searchMobile)}</td>
-                        <td>{formatCount(searchDesktop)}</td>
-                      </tr>
-                      <tr>
-                        <th scope="row">{t('googleMaps')}</th>
-                        <td>{formatCount(mapsMobile)}</td>
-                        <td>{formatCount(mapsDesktop)}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </details>
-            </Column>
+            </Row>
+            <div className={styles.metricLayout}>
+              <MetricsBar columns="var(--profile-action-columns)">
+                {ACTIONS.map(metric => {
+                  const current = report.metrics[metric];
+                  const previous = priorMetrics?.[metric];
+                  const delta =
+                    current === null || previous == null ? undefined : current - previous;
+                  return (
+                    <MetricCard
+                      key={metric}
+                      label={t(metric)}
+                      value={current}
+                      unavailableLabel={t('notAvailable')}
+                      formatValue={value => intl.number(Math.round(value))}
+                      wrapLabel
+                      footer={
+                        delta !== undefined && (
+                          <Row alignItems="center" gap="2" wrap="wrap">
+                            <ChangeLabel value={delta} size="xs">
+                              {intl.number(delta, { signDisplay: 'exceptZero' })}
+                            </ChangeLabel>
+                            <Text color="muted" size="sm">
+                              {t('previousValue', { count: previous })}
+                            </Text>
+                          </Row>
+                        )
+                      }
+                    />
+                  );
+                })}
+              </MetricsBar>
+            </div>
           </Column>
-        )}
-      </Panel>
+          <ProfileVisibility metrics={report.metrics} />
+        </>
+      )}
       <Row gap="4" wrap="wrap">
         <Link
           href={renderUrl(`/websites/${websiteId}/search-console`, linkedPeriod)}
@@ -402,5 +373,68 @@ function ProfileReport({
         </Link>
       </Row>
     </>
+  );
+}
+
+type VisibilityRow = {
+  id: string;
+  label: string;
+  mobile: number | null;
+  desktop: number | null;
+};
+
+function ProfileVisibility({ metrics }: Pick<BusinessProfileReport, 'metrics'>) {
+  const t = useTranslations('businessProfile');
+  const intl = useFormatter();
+  const rows: VisibilityRow[] = [
+    {
+      id: 'search',
+      label: t('googleSearch'),
+      mobile: metrics.searchMobile,
+      desktop: metrics.searchDesktop,
+    },
+    {
+      id: 'maps',
+      label: t('googleMaps'),
+      mobile: metrics.mapsMobile,
+      desktop: metrics.mapsDesktop,
+    },
+  ];
+  const formatCount = (value: number | null) =>
+    value === null ? t('notAvailable') : intl.number(value);
+
+  return (
+    <Panel>
+      <Tabs>
+        <Heading as="h3" size="lg">
+          {t('visibility')}
+        </Heading>
+        <TabList aria-label={t('visibility')}>
+          <Tab id="total">{t('totalViews')}</Tab>
+          <Tab id="device">{t('viewsByDevice')}</Tab>
+        </TabList>
+        <TabPanel id="total">
+          <DataTable data={rows} aria-label={t('totalViews')}>
+            <DataColumn id="label" label={t('surface')} width="minmax(0, 1fr)" />
+            <DataColumn id="total" label={t('totalViews')} align="end" width="minmax(0, 1fr)">
+              {({ mobile, desktop }: VisibilityRow) =>
+                formatCount(mobile === null || desktop === null ? null : mobile + desktop)
+              }
+            </DataColumn>
+          </DataTable>
+        </TabPanel>
+        <TabPanel id="device">
+          <DataTable data={rows} aria-label={t('viewsByDevice')}>
+            <DataColumn id="label" label={t('surface')} width="minmax(0, 1.5fr)" />
+            <DataColumn id="mobile" label={t('mobile')} align="end" width="minmax(0, 1fr)">
+              {({ mobile }: VisibilityRow) => formatCount(mobile)}
+            </DataColumn>
+            <DataColumn id="desktop" label={t('desktop')} align="end" width="minmax(0, 1fr)">
+              {({ desktop }: VisibilityRow) => formatCount(desktop)}
+            </DataColumn>
+          </DataTable>
+        </TabPanel>
+      </Tabs>
+    </Panel>
   );
 }

@@ -10,7 +10,7 @@ import { formatNumber } from '@/lib/format';
 import styles from './MetricCard.module.css';
 
 export interface MetricCardProps {
-  value: number;
+  value: number | null;
   previousValue?: number;
   change?: number;
   label?: string;
@@ -19,6 +19,8 @@ export interface MetricCardProps {
   formatValue?: (n: any) => string;
   showLabel?: boolean;
   showChange?: boolean;
+  wrapLabel?: boolean;
+  unavailableLabel?: string;
   /** Draw the card's own border and background. Defaults to off inside a joined `MetricsBar`, which provides them. */
   bordered?: boolean;
   /** Content shown under the value, such as a rating badge. */
@@ -37,6 +39,8 @@ export const MetricCard = ({
   formatValue = formatNumber,
   showLabel = true,
   showChange = false,
+  wrapLabel = false,
+  unavailableLabel = '—',
   bordered: borderedProp,
   footer,
   onClick,
@@ -45,9 +49,10 @@ export const MetricCard = ({
   const joined = useMetricsBarJoined();
   const bordered = borderedProp ?? !joined;
   const reducedMotion = useReducedMotion();
-  const diff = value - change;
-  const pct = diff !== 0 ? ((value - diff) / diff) * 100 : value !== 0 ? 100 : 0;
-  const x = Number(value) || 0;
+  const current = value ?? 0;
+  const diff = current - change;
+  const pct = diff !== 0 ? ((current - diff) / diff) * 100 : current !== 0 ? 100 : 0;
+  const x = Number(current) || 0;
   const p = Number(pct) || 0;
   const xSpring = useSpring(0, { stiffness: 170, damping: 26 });
   const pctSpring = useSpring(0, { stiffness: 170, damping: 26 });
@@ -95,7 +100,7 @@ export const MetricCard = ({
     >
       {showLabel && (
         <Row justifyContent="space-between" alignItems="center">
-          <Text weight="bold" wrap="nowrap">
+          <Text weight="bold" wrap={wrapLabel ? 'wrap' : 'nowrap'}>
             {label}
           </Text>
           {tooltip && (
@@ -112,12 +117,18 @@ export const MetricCard = ({
           )}
         </Row>
       )}
-      <Text size="4xl" weight="bold" wrap="nowrap">
-        <AnimatedDiv title={value?.toString()}>
-          {reducedMotion ? formatValue(x) : valueText}
-        </AnimatedDiv>
-      </Text>
-      {showChange && (
+      {value === null ? (
+        <Text size="2xl" weight="bold" color="muted">
+          {unavailableLabel}
+        </Text>
+      ) : (
+        <Text size="4xl" weight="bold" wrap="nowrap">
+          <AnimatedDiv title={value.toString()}>
+            {reducedMotion ? formatValue(x) : valueText}
+          </AnimatedDiv>
+        </Text>
+      )}
+      {showChange && value !== null && (
         <ChangeLabel value={change} title={formatValue(change)} reverseColors={reverseColors}>
           <AnimatedDiv>{reducedMotion ? `${Math.abs(~~p)}%` : pctText}</AnimatedDiv>
         </ChangeLabel>
