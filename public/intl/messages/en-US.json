@@ -628,6 +628,7 @@
     "todayNoData": "No Google data is available for today yet.",
     "latestGoogleDataHour": "Latest hour with Google data · <time>{dateTime}</time>",
     "googleDataThrough": "Google data through <time>{date}</time>",
+    "lastChecked": "Last checked <time>{dateTime}</time>",
     "googleHourlyDataUnavailable": "Google's hourly data is unavailable.",
     "hourlyChartLabel": "Hourly Google clicks and impressions",
     "hourlyStatusNotReportedNotice": "Google didn't indicate which hours are provisional. These numbers may still change.",

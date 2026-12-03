@@ -79,11 +79,14 @@ describe('Search Console report refresh', () => {
     const { result, unmount } = renderReport();
     await advance();
     const initial = result.current.data;
+    const initialCheck = result.current.lastCheckedAt ?? 0;
     expect(initial).toEqual(INITIAL);
+    expect(initialCheck).toBeGreaterThan(0);
 
     await advance(INTERVAL);
     expect(get).toHaveBeenCalledTimes(2);
     expect(result.current.data).toBe(initial);
+    expect(result.current.lastCheckedAt).toBeGreaterThan(initialCheck);
 
     await advance(INTERVAL);
     expect(get).toHaveBeenCalledTimes(3);
@@ -92,6 +95,20 @@ describe('Search Console report refresh', () => {
     unmount();
     await advance(INTERVAL);
     expect(get).toHaveBeenCalledTimes(3);
+  });
+
+  test('does not show another range’s check time while loading new dates', async () => {
+    const { result, rerender } = renderReport();
+    await advance();
+    expect(result.current.lastCheckedAt).toBeDefined();
+
+    rerender({ ...DEFAULT_RANGE, endDate: new Date(2026, 10, 28) });
+    expect(result.current.isPlaceholderData).toBe(true);
+    expect(result.current.lastCheckedAt).toBeUndefined();
+
+    await advance();
+    expect(result.current.isPlaceholderData).toBe(false);
+    expect(result.current.lastCheckedAt).toBeDefined();
   });
 
   test('pauses polling in a hidden tab and checks stale data on return', async () => {
@@ -156,10 +173,17 @@ describe('Search Console report refresh', () => {
       .mockResolvedValueOnce(UPDATED);
     const { result } = renderReport();
     await advance();
+    const initialCheck = result.current.lastCheckedAt;
+    expect(initialCheck).toBeDefined();
 
     await advance(INTERVAL);
     expect(get).toHaveBeenCalledTimes(2);
-    expect(result.current).toMatchObject({ data: INITIAL, error: null, isLoading: false });
+    expect(result.current).toMatchObject({
+      data: INITIAL,
+      error: null,
+      isLoading: false,
+      lastCheckedAt: initialCheck,
+    });
 
     await advance(INTERVAL);
     expect(result.current.data).toEqual(UPDATED);

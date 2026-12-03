@@ -163,6 +163,12 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
         })
       : null;
 
+  const lastCheckedAt = Math.max(
+    daily.lastCheckedAt ?? 0,
+    (includePreliminary ? hourly.lastCheckedAt : undefined) ?? 0,
+  );
+  const lastChecked = lastCheckedAt ? new Date(lastCheckedAt) : undefined;
+
   const setupProblem = getSetupProblem(daily.error);
   // Cloud enforces the plan too; it wins if the dashboard's view of the plan is stale.
   const placeholder =
@@ -175,8 +181,7 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
   return (
     <Column gap>
       <Column gap={todayStatus || hourStatus ? '2' : undefined}>
-        <Row alignItems="start" justifyContent="space-between" gap="3" wrap="wrap">
-          <Heading size="2xl">{t('searches')}</Heading>
+        <Row justifyContent="flex-end">
           <Column gap="1" alignItems="end" maxWidth="100%">
             <WebsiteDateFilter websiteId={websiteId} />
             {dayStatus && (
@@ -283,6 +288,20 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
             </GridRow>
           </>
         ))}
+      {!placeholder && lastChecked && (
+        <Row justifyContent="flex-end">
+          <Text color="muted" size="sm">
+            {t.rich('lastChecked', {
+              time: chunks => <time dateTime={lastChecked.toISOString()}>{chunks}</time>,
+              dateTime: intl.dateTime(lastChecked, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+                timeZone: timezone,
+              }),
+            })}
+          </Text>
+        </Row>
+      )}
     </Column>
   );
 }
