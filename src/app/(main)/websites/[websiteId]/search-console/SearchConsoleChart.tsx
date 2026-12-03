@@ -5,6 +5,7 @@ import { useCallback, useMemo } from 'react';
 import { BarChart } from '@/components/charts/BarChart';
 import type { SearchConsoleRow } from '@/components/hooks';
 import { useLocale } from '@/components/hooks';
+import { useReducedMotion } from '@/components/hooks/useReducedMotion';
 import { renderDateLabels } from '@/lib/charts';
 import { getThemeColors } from '@/lib/colors';
 import { DATE_FUNCTIONS, generateTimeSeries } from '@/lib/date';
@@ -37,6 +38,7 @@ export function SearchConsoleChart({ rows, minDate, maxDate, unit }: SearchConso
   const t = useTranslations('searchConsole');
   const { theme } = useTheme();
   const { locale, dateLocale } = useLocale();
+  const reducedMotion = useReducedMotion();
   const { colors } = useMemo(() => getThemeColors(theme), [theme]);
   const chartUnit = unit === 'minute' || unit === 'hour' ? 'day' : unit;
 
@@ -91,6 +93,7 @@ export function SearchConsoleChart({ rows, minDate, maxDate, unit }: SearchConso
       maxDate={maxDate}
       renderXLabel={renderXLabel}
       height="400px"
+      animationDuration={reducedMotion ? 0 : undefined}
     />
   );
 }

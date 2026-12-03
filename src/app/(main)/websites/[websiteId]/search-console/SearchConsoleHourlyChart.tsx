@@ -4,6 +4,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useCallback, useId, useMemo } from 'react';
 import { Chart } from '@/components/charts/Chart';
 import type { SearchConsoleData } from '@/components/hooks';
+import { useReducedMotion } from '@/components/hooks/useReducedMotion';
 import { getThemeColors } from '@/lib/colors';
 import styles from './SearchConsoleHourlyChart.module.css';
 
@@ -19,6 +20,7 @@ export function SearchConsoleHourlyChart({
   const t = useTranslations('searchConsole');
   const intl = useFormatter();
   const { theme } = useTheme();
+  const reducedMotion = useReducedMotion();
   const captionId = useId();
   const statusId = useId();
   const { colors } = useMemo(() => getThemeColors(theme), [theme]);
@@ -102,7 +104,6 @@ export function SearchConsoleHourlyChart({
     const padding = hours.length === 1 ? HOUR : 0;
 
     return {
-      animation: false,
       interaction: { mode: 'index', intersect: false },
       plugins: {
         legend: { display: false },
@@ -164,7 +165,7 @@ export function SearchConsoleHourlyChart({
           type="line"
           chartData={chartData}
           chartOptions={chartOptions}
-          updateMode="none"
+          animationDuration={reducedMotion ? 0 : undefined}
           showLegend={false}
           className={styles.plot}
         />

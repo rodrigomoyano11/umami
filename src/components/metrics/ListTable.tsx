@@ -6,7 +6,7 @@ import { AnimatedDiv } from '@/components/common/AnimatedDiv';
 import { Empty } from '@/components/common/Empty';
 import { useMessages, useMobile } from '@/components/hooks';
 import { useReducedMotion } from '@/components/hooks/useReducedMotion';
-import { formatLongNumber } from '@/lib/format';
+import { AnimatedNumber } from '@/components/metrics/AnimatedNumber';
 
 const ITEM_SIZE = 30;
 
@@ -111,20 +111,16 @@ const AnimatedRow = ({
   isPhone,
 }) => {
   const y = !Number.isNaN(value) ? value : 0;
-  const ySpring = useSpring(0, { stiffness: 170, damping: 26 });
   const widthSpring = useSpring(0, { stiffness: 170, damping: 26 });
-  const yText = useTransform(ySpring, n => (formatCount ? formatCount(n) : formatLongNumber(n)));
   const widthText = useTransform(widthSpring, n => `${n?.toFixed?.(0)}%`);
 
   useEffect(() => {
     if (animate) {
-      ySpring.set(y);
       widthSpring.set(percent);
     } else {
-      ySpring.jump(y);
       widthSpring.jump(percent);
     }
-  }, [y, percent, animate, ySpring, widthSpring]);
+  }, [percent, animate, widthSpring]);
 
   return (
     <Grid
@@ -147,9 +143,7 @@ const AnimatedRow = ({
       >
         {change}
         <Text weight="bold">
-          <AnimatedDiv title={String(value)}>
-            {animate ? yText : formatCount ? formatCount(y) : formatLongNumber(y)}
-          </AnimatedDiv>
+          <AnimatedNumber value={y} animate={animate} formatValue={formatCount} />
         </Text>
       </Row>
       {showPercentage && (

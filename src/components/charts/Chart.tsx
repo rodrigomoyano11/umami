@@ -140,7 +140,7 @@ export function Chart({
       },
       ...chartOptions,
     };
-  }, [chartOptions]);
+  }, [animationDuration, chartOptions, onTooltip]);
 
   const handleLegendClick = (item: LegendItem) => {
     if (onLegendClick && type === 'bar') {

@@ -19,6 +19,7 @@ export interface MetricCardProps {
   formatValue?: (n: any) => string;
   showLabel?: boolean;
   showChange?: boolean;
+  reserveComparisonSpace?: boolean;
   wrapLabel?: boolean;
   unavailableLabel?: string;
   /** Draw the card's own border and background. Defaults to off inside a joined `MetricsBar`, which provides them. */
@@ -39,6 +40,7 @@ export const MetricCard = ({
   formatValue = formatNumber,
   showLabel = true,
   showChange = false,
+  reserveComparisonSpace = false,
   wrapLabel = false,
   unavailableLabel = '—',
   bordered: borderedProp,
@@ -118,7 +120,12 @@ export const MetricCard = ({
         </Row>
       )}
       {value === null ? (
-        <Text size="2xl" weight="bold" color="muted">
+        <Text
+          className={reserveComparisonSpace ? styles.unavailable : undefined}
+          size="2xl"
+          weight="bold"
+          color="muted"
+        >
           {unavailableLabel}
         </Text>
       ) : (
@@ -132,6 +139,11 @@ export const MetricCard = ({
         <ChangeLabel value={change} title={formatValue(change)} reverseColors={reverseColors}>
           <AnimatedDiv>{reducedMotion ? `${Math.abs(~~p)}%` : pctText}</AnimatedDiv>
         </ChangeLabel>
+      )}
+      {reserveComparisonSpace && (!showChange || value === null) && (
+        <div aria-hidden="true" style={{ visibility: 'hidden' }}>
+          <ChangeLabel value={0}>0%</ChangeLabel>
+        </div>
       )}
       {footer}
     </Column>

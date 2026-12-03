@@ -19,9 +19,11 @@ import { useId, useState } from 'react';
 import { LoadingPanel } from '@/components/common/LoadingPanel';
 import { Panel } from '@/components/common/Panel';
 import { useApi, useLocale, useNavigation, useTimezone } from '@/components/hooks';
+import { useReducedMotion } from '@/components/hooks/useReducedMotion';
 import { ChevronDown } from '@/components/icons';
 import { DateFilter } from '@/components/input/DateFilter';
 import { DateRangeNavigation } from '@/components/input/DateRangeNavigation';
+import { AnimatedNumber } from '@/components/metrics/AnimatedNumber';
 import { MetricCard } from '@/components/metrics/MetricCard';
 import { MetricsBar } from '@/components/metrics/MetricsBar';
 import type {
@@ -62,19 +64,19 @@ export function BusinessProfilePage({ websiteId }: { websiteId: string }) {
             <Button onPress={() => void profile.refetch()}>{t('retry')}</Button>
           </div>
         </Panel>
+      ) : profile.isLoading || profile.data?.liveConfigured ? (
+        <LiveBusinessProfile
+          websiteId={websiteId}
+          reports={reports}
+          configuring={profile.isLoading}
+        />
       ) : (
-        <LoadingPanel data={profile.data} isLoading={profile.isLoading} minHeight="150px">
-          {profile.data?.liveConfigured ? (
-            <LiveBusinessProfile websiteId={websiteId} reports={reports} />
-          ) : (
-            <Column gap="4">
-              <Panel>
-                <Text role="status">{t('liveNotConfigured')}</Text>
-              </Panel>
-              <SavedBusinessProfile websiteId={websiteId} reports={reports} />
-            </Column>
-          )}
-        </LoadingPanel>
+        <Column gap="4">
+          <Panel>
+            <Text role="status">{t('liveNotConfigured')}</Text>
+          </Panel>
+          <SavedBusinessProfile websiteId={websiteId} reports={reports} />
+        </Column>
       )}
     </Column>
   );
@@ -83,12 +85,13 @@ export function BusinessProfilePage({ websiteId }: { websiteId: string }) {
 function LiveBusinessProfile({
   websiteId,
   reports,
+  configuring,
 }: {
   websiteId: string;
   reports: BusinessProfileReport[];
+  configuring: boolean;
 }) {
   const t = useTranslations('businessProfile');
-  const intl = useFormatter();
   const { locale } = useLocale();
   const { timezone } = useTimezone();
   const { get, useQuery } = useApi();
@@ -116,9 +119,11 @@ function LiveBusinessProfile({
   const live = useQuery<BusinessProfileReportList>({
     queryKey: ['business-profile', websiteId, startDate, endDate],
     queryFn: () => get(`/websites/${websiteId}/business-profile`, { startDate, endDate }),
+    enabled: !configuring,
     ...LIVE_REPORT_OPTIONS,
   });
   const report = live.data?.liveReport;
+  const loading = configuring || live.isLoading;
   const dataThrough =
     report &&
     report.endDate < endDate &&
@@ -155,17 +160,6 @@ function LiveBusinessProfile({
               }
             />
           </Row>
-          {dataThrough && (
-            <Text color="muted" size="sm" role="status">
-              {t.rich('liveAvailableThrough', {
-                time: chunks => <time dateTime={dataThrough}>{chunks}</time>,
-                date: intl.dateTime(new Date(dataThrough), {
-                  dateStyle: 'medium',
-                  timeZone: 'UTC',
-                }),
-              })}
-            </Text>
-          )}
         </Column>
       </Row>
       <div className={styles.liveStatus} role="status">
@@ -178,17 +172,17 @@ function LiveBusinessProfile({
           </Panel>
         )}
       </div>
-      <LoadingPanel isLoading={live.isLoading} minHeight="150px">
-        {report ? (
-          <ProfileReport
-            websiteId={websiteId}
-            report={report}
-            selectedPeriod={{ startDate, endDate: selectedEndDate }}
-          />
-        ) : (
-          <SavedBusinessProfile websiteId={websiteId} reports={reports} />
-        )}
-      </LoadingPanel>
+      {loading || report ? (
+        <ProfileReport
+          websiteId={websiteId}
+          report={report}
+          loading={loading}
+          dataThrough={dataThrough}
+          selectedPeriod={{ startDate, endDate: selectedEndDate }}
+        />
+      ) : (
+        <SavedBusinessProfile websiteId={websiteId} reports={reports} />
+      )}
     </Column>
   );
 }
@@ -247,19 +241,23 @@ function ProfileReport({
   websiteId,
   report,
   selectedPeriod,
+  loading,
+  dataThrough,
 }: {
   websiteId: string;
-  report: BusinessProfileReport;
+  report?: BusinessProfileReport;
   selectedPeriod?: CalendarPeriod;
+  loading?: boolean;
+  dataThrough?: string;
 }) {
   const t = useTranslations('businessProfile');
   const intl = useFormatter();
   const { timezone } = useTimezone();
   const { get, useQuery } = useApi();
   const live = !!selectedPeriod;
-  const empty = live && Object.values(report.metrics).every(value => value === null);
+  const empty = live && report && Object.values(report.metrics).every(value => value === null);
   const prior =
-    selectedPeriod && ACTIONS.some(metric => report.metrics[metric] !== null)
+    selectedPeriod && report && ACTIONS.some(metric => report.metrics[metric] !== null)
       ? getPreviousCalendarPeriod(selectedPeriod, report.endDate)
       : undefined;
   const comparison = useQuery<BusinessProfileReportList>({
@@ -274,15 +272,17 @@ function ProfileReport({
       ? priorReport.metrics
       : undefined;
 
-  const queriedAt = intl.dateTime(new Date(report.importedAt), {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: timezone,
-  });
+  const queriedAt =
+    report &&
+    intl.dateTime(new Date(report.importedAt), {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: timezone,
+    });
 
   return (
     <>
-      {!live && (
+      {!live && report && (
         <Column gap="2">
           <Heading size="lg">{report.businessName}</Heading>
           <Text color="muted" size="sm">
@@ -296,35 +296,51 @@ function ProfileReport({
         </Panel>
       ) : (
         <>
-          <div className={styles.actions}>
-            <div className={styles.metricLayout}>
-              <MetricsBar columns="var(--profile-action-columns)">
-                {ACTIONS.map(metric => {
-                  const current = report.metrics[metric];
-                  const previous = priorMetrics?.[metric];
-                  const delta =
-                    current === null || previous == null ? undefined : current - previous;
-                  return (
-                    <MetricCard
-                      key={metric}
-                      label={t(metric)}
-                      value={current}
-                      unavailableLabel={t('notAvailable')}
-                      formatValue={value => intl.number(Math.round(value))}
-                      wrapLabel
-                      change={delta}
-                      showChange={delta !== undefined}
-                    />
-                  );
-                })}
-              </MetricsBar>
+          <LoadingPanel isLoading={loading} keepLayout>
+            <div className={styles.actions}>
+              <div className={styles.metricLayout}>
+                <MetricsBar columns="var(--profile-action-columns)">
+                  {ACTIONS.map(metric => {
+                    const current = report?.metrics[metric] ?? null;
+                    const previous = priorMetrics?.[metric];
+                    const delta =
+                      current === null || previous == null ? undefined : current - previous;
+                    return (
+                      <MetricCard
+                        key={metric}
+                        label={t(metric)}
+                        value={current}
+                        unavailableLabel={t('notAvailable')}
+                        formatValue={value => intl.number(Math.round(value))}
+                        wrapLabel
+                        change={delta}
+                        showChange={delta !== undefined}
+                        reserveComparisonSpace={live}
+                      />
+                    );
+                  })}
+                </MetricsBar>
+              </div>
             </div>
-          </div>
-          <ProfileVisibility metrics={report.metrics} />
+          </LoadingPanel>
+          <LoadingPanel isLoading={loading} keepLayout>
+            <ProfileVisibility metrics={report?.metrics} />
+          </LoadingPanel>
         </>
       )}
-      {live && (
-        <Row justifyContent="flex-end">
+      {live && report && (
+        <Row justifyContent="flex-end" gap="2" wrap="wrap">
+          {dataThrough && (
+            <Text color="muted" size="sm" role="status">
+              {t.rich('liveAvailableThrough', {
+                time: chunks => <time dateTime={dataThrough}>{chunks}</time>,
+                date: intl.dateTime(new Date(dataThrough), {
+                  dateStyle: 'medium',
+                  timeZone: 'UTC',
+                }),
+              })}
+            </Text>
+          )}
           <Text color="muted" size="sm">
             {t.rich('lastChecked', {
               time: chunks => <time dateTime={report.importedAt}>{chunks}</time>,
@@ -344,25 +360,34 @@ type VisibilityRow = {
   desktop: number | null;
 };
 
-function ProfileVisibility({ metrics }: Pick<BusinessProfileReport, 'metrics'>) {
+function ProfileVisibility({ metrics }: Partial<Pick<BusinessProfileReport, 'metrics'>>) {
   const t = useTranslations('businessProfile');
   const intl = useFormatter();
+  const animate = !useReducedMotion();
   const rows: VisibilityRow[] = [
     {
       id: 'search',
       label: t('googleSearch'),
-      mobile: metrics.searchMobile,
-      desktop: metrics.searchDesktop,
+      mobile: metrics?.searchMobile ?? null,
+      desktop: metrics?.searchDesktop ?? null,
     },
     {
       id: 'maps',
       label: t('googleMaps'),
-      mobile: metrics.mapsMobile,
-      desktop: metrics.mapsDesktop,
+      mobile: metrics?.mapsMobile ?? null,
+      desktop: metrics?.mapsDesktop ?? null,
     },
   ];
   const formatCount = (value: number | null) =>
-    value === null ? t('notAvailable') : intl.number(value);
+    value === null ? (
+      t('notAvailable')
+    ) : (
+      <AnimatedNumber
+        value={value}
+        animate={animate}
+        formatValue={n => intl.number(Math.round(n))}
+      />
+    );
 
   return (
     <Panel>

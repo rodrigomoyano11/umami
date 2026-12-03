@@ -31,3 +31,7 @@
   align-items: center;
   height: 0;
 }
+
+.unavailable {
+  min-block-size: calc(var(--text-4xl, 2.25rem) * var(--text-4xl--line-height, 1.1111));
+}

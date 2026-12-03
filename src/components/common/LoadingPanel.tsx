@@ -9,6 +9,7 @@ export interface LoadingPanelProps extends ColumnProps {
   isEmpty?: boolean;
   isLoading?: boolean;
   isFetching?: boolean;
+  keepLayout?: boolean;
   loadingIcon?: 'dots' | 'spinner';
   loadingPlacement?: 'center' | 'absolute' | 'inline';
   renderEmpty?: () => ReactNode;
@@ -21,6 +22,7 @@ export function LoadingPanel({
   isEmpty,
   isLoading,
   isFetching,
+  keepLayout = false,
   loadingIcon = 'dots',
   loadingPlacement = 'absolute',
   renderEmpty = () => <Empty />,
@@ -28,9 +30,20 @@ export function LoadingPanel({
   ...props
 }: LoadingPanelProps): ReactNode {
   const empty = isEmpty ?? checkEmpty(data);
+  const busy = isLoading || isFetching;
 
-  // Show loading spinner only if no data exists
-  if (isLoading || isFetching) {
+  if (keepLayout && (busy || (!error && !empty))) {
+    return (
+      <Column position="relative" width="100%" {...props} aria-busy={busy || undefined}>
+        <div inert={busy} style={busy ? { visibility: 'hidden' } : undefined}>
+          {children}
+        </div>
+        {busy && <Loading icon={loadingIcon} placement={loadingPlacement} />}
+      </Column>
+    );
+  }
+
+  if (busy) {
     return (
       <Column position="relative" height="100%" width="100%" {...props}>
         <Loading icon={loadingIcon} placement={loadingPlacement} />

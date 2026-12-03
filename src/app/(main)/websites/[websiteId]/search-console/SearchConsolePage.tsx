@@ -121,6 +121,7 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
     { websiteId, ...range, dimension: 'hour', limit: 25 },
     { enabled: includePreliminary },
   );
+  const loadingDaily = daily.isLoading || daily.isPlaceholderData;
   const todayData = includePreliminary && !daily.error ? daily.data : undefined;
   const hasHourlyRows = includePreliminary && !!hourly.data?.rows.length;
   const todayIsEmpty = todayData?.rows.length === 0 && !hourly.isLoading && !hasHourlyRows;
@@ -201,19 +202,12 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
 
   return (
     <Column gap>
-      <Column gap={todayStatus || hourStatus ? '2' : undefined}>
+      <Column gap={includePreliminary ? '2' : undefined}>
         <Row justifyContent="flex-end">
-          <Column gap="1" alignItems="end" maxWidth="100%">
-            <WebsiteDateFilter websiteId={websiteId} />
-            {dayStatus && (
-              <Text color="muted" size="sm" role="status">
-                {dayStatus}
-              </Text>
-            )}
-          </Column>
+          <WebsiteDateFilter websiteId={websiteId} />
         </Row>
         {includePreliminary && (
-          <Row role="status" alignItems="center" gap="2" wrap="wrap">
+          <Row role="status" alignItems="center" gap="2" wrap="wrap" minHeight="24px">
             {hasProvisionalData ? (
               <Badge variant="gray" dot={false}>
                 {todayStatus}
@@ -235,17 +229,22 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
             {(!includePreliminary || todayData?.rows.length !== 0) && (
               <LoadingPanel
                 data={daily.data}
-                isLoading={daily.isLoading}
+                isLoading={loadingDaily}
                 error={daily.error}
-                minHeight="120px"
+                keepLayout
               >
-                {daily.data && (
-                  <SearchConsoleMetrics rows={daily.data.rows} previousRows={previousRows} />
-                )}
+                <SearchConsoleMetrics
+                  rows={loadingDaily ? undefined : daily.data?.rows}
+                  previousRows={previousRows}
+                  reserveComparisonSpace={!includePreliminary && !isAllTime && !config?.cloudMode}
+                />
               </LoadingPanel>
             )}
             {includePreliminary ? (
-              <Panel aria-busy={hourly.isRefreshing || undefined}>
+              <Panel
+                minHeight={{ base: '416px', md: '496px' }}
+                aria-busy={hourly.isRefreshing || undefined}
+              >
                 <LoadingPanel isLoading={hourly.isLoading} minHeight="340px">
                   {hasHourlyRows ? (
                     <SearchConsoleHourlyChart data={hourly.data} timezone={timezone} />
@@ -255,10 +254,10 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
                 </LoadingPanel>
               </Panel>
             ) : (
-              <Panel aria-busy={daily.isRefreshing || undefined}>
+              <Panel minHeight="520px" aria-busy={daily.isRefreshing || undefined}>
                 <LoadingPanel
                   data={daily.data}
-                  isLoading={daily.isLoading}
+                  isLoading={loadingDaily}
                   error={daily.error}
                   minHeight="400px"
                 >
@@ -311,18 +310,25 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
             </GridRow>
           </>
         ))}
-      {!placeholder && lastChecked && (
-        <Row justifyContent="flex-end">
-          <Text color="muted" size="sm">
-            {t.rich('lastChecked', {
-              time: chunks => <time dateTime={lastChecked.toISOString()}>{chunks}</time>,
-              dateTime: intl.dateTime(lastChecked, {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-                timeZone: timezone,
-              }),
-            })}
-          </Text>
+      {!placeholder && (dayStatus || lastChecked) && (
+        <Row justifyContent="flex-end" gap="2" wrap="wrap">
+          {dayStatus && (
+            <Text color="muted" size="sm" role="status">
+              {dayStatus}
+            </Text>
+          )}
+          {lastChecked && (
+            <Text color="muted" size="sm">
+              {t.rich('lastChecked', {
+                time: chunks => <time dateTime={lastChecked.toISOString()}>{chunks}</time>,
+                dateTime: intl.dateTime(lastChecked, {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                  timeZone: timezone,
+                }),
+              })}
+            </Text>
+          )}
         </Row>
       )}
     </Column>
@@ -342,11 +348,13 @@ function summarizeMetrics(rows: SearchConsoleRow[]) {
 }
 
 function SearchConsoleMetrics({
-  rows,
+  rows = [],
   previousRows,
+  reserveComparisonSpace,
 }: {
-  rows: SearchConsoleRow[];
+  rows?: SearchConsoleRow[];
   previousRows?: SearchConsoleRow[];
+  reserveComparisonSpace: boolean;
 }) {
   const t = useTranslations('searchConsole');
   const current = summarizeMetrics(rows);
@@ -377,6 +385,7 @@ function SearchConsoleMetrics({
             formatValue={formatValue}
             change={change}
             showChange={change !== undefined}
+            reserveComparisonSpace={reserveComparisonSpace}
             reverseColors={key === 'position'}
           />
         );
