@@ -257,21 +257,33 @@ function ProfileReport({
   return (
     <>
       {!live && <Heading size="lg">{report.businessName}</Heading>}
-      <Row gap="3" wrap="wrap" alignItems="center">
-        <Text color="muted" size="sm">
-          {live
-            ? t('liveSource', { period: formatPeriod(displayPeriod), queriedAt })
-            : t('savedSource', { queriedAt })}
-        </Text>
-        {live && !empty && (
+      <Row gap="4" wrap="wrap" alignItems="center">
+        {live ? (
+          <>
+            <Text color="muted" size="sm">
+              {t('livePeriod', { period: formatPeriod(displayPeriod) })}
+            </Text>
+            {!empty && (
+              <Text color="muted" size="sm">
+                {t.rich('liveAvailableThrough', {
+                  time: chunks => <time dateTime={report.endDate}>{chunks}</time>,
+                  date: intl.dateTime(new Date(report.endDate), {
+                    dateStyle: 'medium',
+                    timeZone: 'UTC',
+                  }),
+                })}
+              </Text>
+            )}
+            <Text color="muted" size="sm">
+              {t.rich('lastChecked', {
+                time: chunks => <time dateTime={report.importedAt}>{chunks}</time>,
+                dateTime: queriedAt,
+              })}
+            </Text>
+          </>
+        ) : (
           <Text color="muted" size="sm">
-            {t.rich('liveAvailableThrough', {
-              time: chunks => <time dateTime={report.endDate}>{chunks}</time>,
-              date: intl.dateTime(new Date(report.endDate), {
-                dateStyle: 'medium',
-                timeZone: 'UTC',
-              }),
-            })}
+            {t('savedSource', { queriedAt })}
           </Text>
         )}
       </Row>
