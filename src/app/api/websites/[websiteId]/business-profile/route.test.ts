@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   getBusinessProfileSettings,
+  readBusinessProfileComparison,
   readBusinessProfileMetrics,
 } from '@/lib/business-profile/google';
 import { listBusinessProfileReports } from '@/lib/business-profile/reports';
@@ -16,6 +17,7 @@ import { GET } from './route';
 
 vi.mock('@/lib/business-profile/google', () => ({
   getBusinessProfileSettings: vi.fn(),
+  readBusinessProfileComparison: vi.fn(),
   readBusinessProfileMetrics: vi.fn(),
 }));
 vi.mock('@/lib/business-profile/reports', () => ({ listBusinessProfileReports: vi.fn() }));
@@ -161,6 +163,26 @@ describe('GET', () => {
     expect(listBusinessProfileReports).not.toHaveBeenCalled();
   });
 
+  it('includes the aligned comparison in the live response when requested', async () => {
+    const selectedEndDate = '2026-02-04';
+    const comparisonMetrics = { ...metrics, websiteClicks: 8 };
+    vi.mocked(readBusinessProfileComparison).mockResolvedValue({
+      endDate: '2026-01-29',
+      metrics,
+      comparisonMetrics,
+    });
+
+    const response = await GET(
+      new Request(`${url}?${new URLSearchParams({ ...period, selectedEndDate })}`),
+      context,
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ liveReport: { metrics }, comparisonMetrics });
+    expect(readBusinessProfileComparison).toHaveBeenCalledWith(settings, period, selectedEndDate);
+    expect(readBusinessProfileMetrics).not.toHaveBeenCalled();
+  });
+
   it('sanitizes upstream failures', async () => {
     vi.mocked(readBusinessProfileMetrics).mockRejectedValue(new Error(settings.refreshToken));
     const response = await GET(liveRequest(), context);
@@ -183,6 +205,8 @@ describe('businessProfileQuerySchema', () => {
     { endDate: '2026-01-01' },
     { startDate: '2026-01-02', endDate: '2026-01-01' },
     { startDate: '2026-02-31', endDate: '2026-03-01' },
+    { selectedEndDate: '2026-01-01' },
+    { ...period, selectedEndDate: '2026-01-20' },
   ])('rejects %j', query =>
     expect(businessProfileQuerySchema.safeParse(query).success).toBe(false),
   );

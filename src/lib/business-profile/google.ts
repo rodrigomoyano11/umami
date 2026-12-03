@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { type CalendarPeriod, getPreviousCalendarPeriod } from '@/lib/calendar-period';
 import { type BusinessProfileMetrics, businessProfileMetricsSchema } from './schema';
 
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -62,7 +63,7 @@ const tokenSchema = z.object({
 });
 
 type Settings = { location: string; clientId: string; clientSecret: string; refreshToken: string };
-type DateRange = { startDate: string; endDate: string };
+type DailyMetrics = Map<keyof BusinessProfileMetrics, Map<string, number>>;
 type AccessToken = { value: string; expiresAt: number };
 type TokenCache = { key: string; token?: AccessToken; pending?: Promise<AccessToken> };
 let cache: TokenCache | undefined;
@@ -135,7 +136,7 @@ async function getAccessToken(settings: Settings) {
   return (await entry.pending).value;
 }
 
-function performanceUrl(location: string, { startDate, endDate }: DateRange) {
+function performanceUrl(location: string, { startDate, endDate }: CalendarPeriod) {
   const url = new URL(`${PERFORMANCE_URL}/${location}:fetchMultiDailyMetricsTimeSeries`);
   for (const metric of dailyMetricKeys.keys()) {
     url.searchParams.append('dailyMetrics', metric);
@@ -151,7 +152,7 @@ function performanceUrl(location: string, { startDate, endDate }: DateRange) {
   return url;
 }
 
-export async function readBusinessProfileMetrics(settings: Settings, dates: DateRange) {
+async function readDailyMetrics(settings: Settings, dates: CalendarPeriod): Promise<DailyMetrics> {
   const accessToken = await getAccessToken(settings);
   const response = await fetch(performanceUrl(settings.location, dates), {
     method: 'GET',
@@ -169,8 +170,7 @@ export async function readBusinessProfileMetrics(settings: Settings, dates: Date
   }
 
   const { multiDailyMetricTimeSeries } = responseSchema.parse(await response.json());
-  let lastAvailableDate: string | undefined;
-  const availableDays = new Map<keyof BusinessProfileMetrics, Map<string, number>>();
+  const availableDays: DailyMetrics = new Map();
 
   for (const { dailyMetricTimeSeries } of multiDailyMetricTimeSeries) {
     for (const { dailyMetric, timeSeries } of dailyMetricTimeSeries) {
@@ -189,14 +189,27 @@ export async function readBusinessProfileMetrics(settings: Settings, dates: Date
           throw new Error('Google Business Profile returned duplicate daily metrics.');
         }
         series.set(date, value);
-        if (!lastAvailableDate || date > lastAvailableDate) {
-          lastAvailableDate = date;
-        }
       }
     }
   }
 
-  // Google may not have published the trailing days of the requested period yet.
+  return availableDays;
+}
+
+function summarizeDailyMetrics(availableDays: DailyMetrics, dates: CalendarPeriod) {
+  // Compute coverage within the requested slice, including any dates explicitly reported as zero.
+  let lastAvailableDate: string | undefined;
+  for (const days of availableDays.values()) {
+    for (const date of days.keys()) {
+      if (
+        date >= dates.startDate &&
+        date <= dates.endDate &&
+        (!lastAvailableDate || date > lastAvailableDate)
+      ) {
+        lastAvailableDate = date;
+      }
+    }
+  }
   const endDate = lastAvailableDate ?? dates.endDate;
   const expectedDays = (Date.parse(endDate) - Date.parse(dates.startDate)) / 86_400_000 + 1;
   const metrics: BusinessProfileMetrics = {
@@ -216,10 +229,42 @@ export async function readBusinessProfileMetrics(settings: Settings, dates: Date
 
   for (const [key, days] of availableDays) {
     // An omitted value in a dated row is zero. An absent day within the period is unknown.
-    if (days.size === expectedDays) {
-      metrics[key] = Array.from(days.values()).reduce((total, value) => total + value, 0);
+    let count = 0;
+    let total = 0;
+    for (const [date, value] of days) {
+      if (date >= dates.startDate && date <= endDate) {
+        count++;
+        total += value;
+      }
+    }
+    if (count === expectedDays) {
+      metrics[key] = total;
     }
   }
 
   return { metrics: businessProfileMetricsSchema.parse(metrics), endDate };
+}
+
+export async function readBusinessProfileMetrics(settings: Settings, dates: CalendarPeriod) {
+  return summarizeDailyMetrics(await readDailyMetrics(settings, dates), dates);
+}
+
+export async function readBusinessProfileComparison(
+  settings: Settings,
+  dates: CalendarPeriod,
+  selectedEndDate: string,
+) {
+  const selected = { startDate: dates.startDate, endDate: selectedEndDate };
+  const previous = getPreviousCalendarPeriod(selected, dates.endDate);
+  const [current, previousDays] = await Promise.all([
+    readBusinessProfileMetrics(settings, dates),
+    previous && readDailyMetrics(settings, previous).catch(() => undefined),
+  ]);
+  const comparable = previousDays && getPreviousCalendarPeriod(selected, current.endDate);
+  const prior = comparable && summarizeDailyMetrics(previousDays, comparable);
+
+  return {
+    ...current,
+    ...(prior && prior.endDate === comparable.endDate ? { comparisonMetrics: prior.metrics } : {}),
+  };
 }

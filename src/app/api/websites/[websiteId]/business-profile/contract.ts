@@ -22,7 +22,7 @@ export const operations = [
       operationId: 'getWebsiteBusinessProfileReports',
       summary: 'Read Google Business Profile performance',
       description:
-        'Lists saved reports if dates are omitted, or reads performance from Google for an inclusive date range. The reported end date can be earlier than requested when Google has not published recent days.',
+        'Lists saved reports if dates are omitted, or reads performance from Google for an inclusive date range. Pass selectedEndDate to include comparable metrics for the preceding period. The reported end date can be earlier than requested when Google has not published recent days.',
       tags: ['Websites'],
       requestParams: { path: websiteIdPathSchema, query: businessProfileQuerySchema },
       responses: {

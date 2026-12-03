@@ -1,5 +1,6 @@
 import {
   getBusinessProfileSettings,
+  readBusinessProfileComparison,
   readBusinessProfileMetrics,
 } from '@/lib/business-profile/google';
 import { listBusinessProfileReports } from '@/lib/business-profile/reports';
@@ -51,7 +52,7 @@ export async function GET(request: Request, { params }: RouteContext) {
     return privateResponse(notFound());
   }
 
-  const { startDate, endDate } = query;
+  const { startDate, endDate, selectedEndDate } = query;
   const settings = getBusinessProfileSettings();
   if (!startDate || !endDate) {
     const reports = await listBusinessProfileReports(websiteId);
@@ -63,11 +64,15 @@ export async function GET(request: Request, { params }: RouteContext) {
   }
 
   try {
-    const result = await readBusinessProfileMetrics(settings, { startDate, endDate });
+    const dates = { startDate, endDate };
+    const result = selectedEndDate
+      ? await readBusinessProfileComparison(settings, dates, selectedEndDate)
+      : await readBusinessProfileMetrics(settings, dates);
     return Response.json(
       {
         reports: [],
         liveConfigured: true,
+        ...('comparisonMetrics' in result ? { comparisonMetrics: result.comparisonMetrics } : {}),
         liveReport: {
           id: websiteId,
           businessName: website.name,

@@ -27,10 +27,10 @@ import { AnimatedNumber } from '@/components/metrics/AnimatedNumber';
 import { MetricCard } from '@/components/metrics/MetricCard';
 import { MetricsBar } from '@/components/metrics/MetricsBar';
 import type {
+  BusinessProfileMetrics,
   BusinessProfileReport,
   BusinessProfileReportList,
 } from '@/lib/business-profile/schema';
-import { type CalendarPeriod, getPreviousCalendarPeriod } from '@/lib/calendar-period';
 import { getDateRangeValue, getOffsetDateRange, parseDateRange } from '@/lib/date';
 import styles from './BusinessProfilePage.module.css';
 
@@ -75,7 +75,7 @@ export function BusinessProfilePage({ websiteId }: { websiteId: string }) {
           <Panel>
             <Text role="status">{t('liveNotConfigured')}</Text>
           </Panel>
-          <SavedBusinessProfile websiteId={websiteId} reports={reports} />
+          <SavedBusinessProfile reports={reports} />
         </Column>
       )}
     </Column>
@@ -117,8 +117,9 @@ function LiveBusinessProfile({
   const selectedEndDate = format(period.endDate, 'yyyy-MM-dd');
   const endDate = period.endDate > today ? format(today, 'yyyy-MM-dd') : selectedEndDate;
   const live = useQuery<BusinessProfileReportList>({
-    queryKey: ['business-profile', websiteId, startDate, endDate],
-    queryFn: () => get(`/websites/${websiteId}/business-profile`, { startDate, endDate }),
+    queryKey: ['business-profile', websiteId, startDate, endDate, selectedEndDate],
+    queryFn: () =>
+      get(`/websites/${websiteId}/business-profile`, { startDate, endDate, selectedEndDate }),
     enabled: !configuring,
     ...LIVE_REPORT_OPTIONS,
   });
@@ -168,26 +169,20 @@ function LiveBusinessProfile({
       </div>
       {loading || report ? (
         <ProfileReport
-          websiteId={websiteId}
           report={report}
           loading={loading}
           dataThrough={dataThrough}
-          selectedPeriod={{ startDate, endDate: selectedEndDate }}
+          live
+          priorMetrics={live.data?.comparisonMetrics}
         />
       ) : (
-        <SavedBusinessProfile websiteId={websiteId} reports={reports} />
+        <SavedBusinessProfile reports={reports} />
       )}
     </Column>
   );
 }
 
-function SavedBusinessProfile({
-  websiteId,
-  reports,
-}: {
-  websiteId: string;
-  reports: BusinessProfileReport[];
-}) {
+function SavedBusinessProfile({ reports }: { reports: BusinessProfileReport[] }) {
   const t = useTranslations('businessProfile');
   const intl = useFormatter();
   const id = useId();
@@ -226,45 +221,28 @@ function SavedBusinessProfile({
           <ChevronDown className={styles.periodIcon} size={16} aria-hidden="true" />
         </span>
       </label>
-      <ProfileReport websiteId={websiteId} report={report} />
+      <ProfileReport report={report} />
     </Column>
   );
 }
 
 function ProfileReport({
-  websiteId,
   report,
-  selectedPeriod,
+  live = false,
+  priorMetrics,
   loading,
   dataThrough,
 }: {
-  websiteId: string;
   report?: BusinessProfileReport;
-  selectedPeriod?: CalendarPeriod;
+  live?: boolean;
+  priorMetrics?: BusinessProfileMetrics;
   loading?: boolean;
   dataThrough?: string;
 }) {
   const t = useTranslations('businessProfile');
   const intl = useFormatter();
   const { timezone } = useTimezone();
-  const { get, useQuery } = useApi();
-  const live = !!selectedPeriod;
   const empty = live && report && Object.values(report.metrics).every(value => value === null);
-  const prior =
-    selectedPeriod && report && ACTIONS.some(metric => report.metrics[metric] !== null)
-      ? getPreviousCalendarPeriod(selectedPeriod, report.endDate)
-      : undefined;
-  const comparison = useQuery<BusinessProfileReportList>({
-    queryKey: ['business-profile', websiteId, prior?.startDate, prior?.endDate],
-    queryFn: () => get(`/websites/${websiteId}/business-profile`, prior),
-    enabled: !!prior,
-    ...LIVE_REPORT_OPTIONS,
-  });
-  const priorReport = comparison.data?.liveReport;
-  const priorMetrics =
-    prior && priorReport?.startDate === prior.startDate && priorReport.endDate === prior.endDate
-      ? priorReport.metrics
-      : undefined;
 
   const queriedAt =
     report &&

@@ -159,9 +159,14 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
     !includePreliminary && !daily.isPlaceholderData && !daily.error
       ? daily.data?.rows.reduce((last, row) => (row.key > last ? row.key : last), '')
       : undefined;
+  const selectedPeriod = { startDate: startDay, endDate: endDay };
+  const lastExpectedDay = endDay < googleToday ? endDay : googleToday;
   const previousPeriod =
-    !isAllTime && lastFinalDay && config?.searchConsoleWebsiteId === websiteId && !config.cloudMode
-      ? getPreviousCalendarPeriod({ startDate: startDay, endDate: endDay }, lastFinalDay)
+    !isAllTime &&
+    !includePreliminary &&
+    config?.searchConsoleWebsiteId === websiteId &&
+    !config.cloudMode
+      ? getPreviousCalendarPeriod(selectedPeriod, lastExpectedDay)
       : undefined;
   const previous = useSearchConsoleQuery(
     {
@@ -173,11 +178,19 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
     },
     { enabled: !!previousPeriod },
   );
-  const previousRows =
-    previousPeriod && !previous.error && !previous.isPlaceholderData && previous.data?.rows.length
-      ? previous.data.rows
+  // Fetch the previous range alongside the current one, then compare the same number of days.
+  const comparablePeriod =
+    lastFinalDay && previousPeriod
+      ? getPreviousCalendarPeriod(selectedPeriod, lastFinalDay)
       : undefined;
-  const lastExpectedDay = endDay < googleToday ? endDay : googleToday;
+  const previousRows =
+    comparablePeriod && !previous.error && !previous.isPlaceholderData
+      ? previous.data?.rows.filter(
+          ({ key }) => key >= comparablePeriod.startDate && key <= comparablePeriod.endDate,
+        )
+      : undefined;
+  const loadingMetrics =
+    loadingDaily || (!!comparablePeriod && (previous.isLoading || previous.isPlaceholderData));
   const dayStatus =
     lastFinalDay && lastFinalDay < lastExpectedDay
       ? t.rich('googleDataThrough', {
@@ -236,13 +249,13 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
             {(!includePreliminary || todayData?.rows.length !== 0) && (
               <LoadingPanel
                 data={daily.data}
-                isLoading={loadingDaily}
+                isLoading={loadingMetrics}
                 error={daily.error}
                 keepLayout
               >
                 <SearchConsoleMetrics
-                  rows={loadingDaily ? undefined : daily.data?.rows}
-                  previousRows={previousRows}
+                  rows={loadingMetrics ? undefined : daily.data?.rows}
+                  previousRows={previousRows?.length ? previousRows : undefined}
                   reserveComparisonSpace={!includePreliminary && !isAllTime && !config?.cloudMode}
                 />
               </LoadingPanel>

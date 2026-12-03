@@ -4,12 +4,16 @@ export const businessProfileQuerySchema = z
   .object({
     startDate: z.iso.date().optional(),
     endDate: z.iso.date().optional(),
+    selectedEndDate: z.iso.date().optional(),
   })
   .refine(
-    ({ startDate, endDate }) =>
-      (startDate === undefined && endDate === undefined) ||
-      (startDate !== undefined && endDate !== undefined && startDate <= endDate),
-    { message: 'Provide both dates in order, or omit both dates.' },
+    ({ startDate, endDate, selectedEndDate }) =>
+      (startDate === undefined && endDate === undefined && selectedEndDate === undefined) ||
+      (startDate !== undefined &&
+        endDate !== undefined &&
+        startDate <= endDate &&
+        (selectedEndDate === undefined || selectedEndDate >= endDate)),
+    { message: 'Provide dates in order, or omit them all.' },
   );
 
 const metricSchema = z.number().int().nonnegative().nullable();
@@ -42,6 +46,7 @@ export const businessProfileReportListSchema = z.object({
   reports: z.array(businessProfileReportSchema),
   liveConfigured: z.boolean(),
   liveReport: businessProfileReportSchema.optional(),
+  comparisonMetrics: businessProfileMetricsSchema.optional(),
 });
 
 export type BusinessProfileMetrics = z.infer<typeof businessProfileMetricsSchema>;

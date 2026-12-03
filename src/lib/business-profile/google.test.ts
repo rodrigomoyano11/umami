@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getBusinessProfileSettings, readBusinessProfileMetrics } from './google';
+import {
+  getBusinessProfileSettings,
+  readBusinessProfileComparison,
+  readBusinessProfileMetrics,
+} from './google';
 
 const tokenUrl = 'https://oauth2.googleapis.com/token';
 const performanceUrl =
@@ -61,6 +65,59 @@ describe('Google Business Profile credentials', () => {
 
     expect(getBusinessProfileSettings()).toBeUndefined();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('Business Profile comparison', () => {
+  it('starts both periods together and only sums the matching published days', async () => {
+    let finishCurrent: (result: Response) => void;
+    const current = new Promise<Response>(resolve => {
+      finishCurrent = resolve;
+    });
+    fetchMock
+      .mockResolvedValueOnce(token())
+      .mockReturnValueOnce(current)
+      .mockResolvedValueOnce(
+        performance(
+          series(
+            'WEBSITE_CLICKS',
+            datedPoint(11, 22, 2),
+            datedPoint(11, 23),
+            datedPoint(11, 24, 1),
+            datedPoint(11, 26, 99),
+          ),
+          series('CALL_CLICKS', datedPoint(11, 22, 1), datedPoint(11, 24, 1)),
+        ),
+      );
+    const result = readBusinessProfileComparison(testSettings(), dates, '2026-12-05');
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    const previousQuery = new URL(String(fetchMock.mock.calls[2][0])).searchParams;
+    expect(previousQuery.get('dailyRange.start_date.day')).toBe('22');
+    expect(previousQuery.get('dailyRange.end_date.day')).toBe('26');
+
+    finishCurrent(
+      performance(
+        series('WEBSITE_CLICKS', datedPoint(11, 29, 4), datedPoint(11, 30), datedPoint(12, 1, 2)),
+      ),
+    );
+    expect(await result).toMatchObject({
+      endDate: '2026-12-01',
+      metrics: { websiteClicks: 6 },
+      comparisonMetrics: { websiteClicks: 3, callClicks: null },
+    });
+  });
+
+  it('returns current metrics when Google rejects the comparison query', async () => {
+    fetchMock
+      .mockResolvedValueOnce(token())
+      .mockResolvedValueOnce(performance(series('WEBSITE_CLICKS', datedPoint(11, 29, 4))))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }));
+
+    const data = await readBusinessProfileComparison(testSettings(), dates, '2026-12-05');
+
+    expect(data).toMatchObject({ metrics: { websiteClicks: 4 } });
+    expect(data).not.toHaveProperty('comparisonMetrics');
   });
 });
 

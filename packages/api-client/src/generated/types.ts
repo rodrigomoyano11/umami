@@ -1439,7 +1439,7 @@ export interface paths {
     };
     /**
      * Read Google Business Profile performance
-     * @description Lists saved reports if dates are omitted, or reads performance from Google for an inclusive date range. The reported end date can be earlier than requested when Google has not published recent days.
+     * @description Lists saved reports if dates are omitted, or reads performance from Google for an inclusive date range. Pass selectedEndDate to include comparable metrics for the preceding period. The reported end date can be earlier than requested when Google has not published recent days.
      */
     get: operations['getWebsiteBusinessProfileReports'];
     put?: never;
@@ -13579,6 +13579,7 @@ export interface operations {
       query?: {
         /** @description End of the date range as an ISO 8601 date or date-time. */
         endDate?: string;
+        selectedEndDate?: string;
         /** @description Start of the date range as an ISO 8601 date or date-time. */
         startDate?: string;
       };
@@ -13598,6 +13599,20 @@ export interface operations {
         };
         content: {
           'application/json': {
+            comparisonMetrics?: {
+              bookings: number | null;
+              callClicks: number | null;
+              directions: number | null;
+              foodMenuClicks: number | null;
+              foodOrders: number | null;
+              hotelBookings: number | null;
+              mapsDesktop: number | null;
+              mapsMobile: number | null;
+              messages: number | null;
+              searchDesktop: number | null;
+              searchMobile: number | null;
+              websiteClicks: number | null;
+            };
             liveConfigured: boolean;
             liveReport?: {
               businessName: string;
