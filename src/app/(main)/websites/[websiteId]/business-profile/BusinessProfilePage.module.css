@@ -20,7 +20,8 @@
 
 .input:focus-visible,
 .action:focus-visible,
-.tableRegion:focus-visible {
+.tableRegion:focus-visible,
+.deviceSummary:focus-visible {
   outline: 2px solid var(--zen-focus-ring);
   outline-offset: 2px;
 }
@@ -64,25 +65,45 @@
   }
 }
 
-.metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+/* Use the report width so the sidebar cannot strand one of the actions on a second row. */
+.actionMetrics,
+.visibilityMetrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
   margin: 0;
-  overflow: hidden;
-  border: 1px solid var(--zen-border);
+  padding: 1px;
   border-radius: 0.5rem;
+  background: var(--zen-border);
+  overflow: clip;
 }
 
 .metric {
-  margin: -1px;
+  flex: 1 1 9rem;
+  min-inline-size: 0;
   padding: 0.875rem 1rem;
-  border: 1px solid var(--zen-border);
+  background: var(--zen-surface);
+}
+
+.actionMetrics {
+  container-type: inline-size;
+}
+
+.actionMetrics .metric {
+  flex-basis: 100%;
+}
+
+@container (inline-size >= 30rem) {
+  .actionMetrics .metric {
+    flex-basis: 0;
+  }
 }
 
 .metric dt {
   margin-block-end: 0.35rem;
   color: var(--zen-fg-muted);
   font-size: 0.875rem;
+  overflow-wrap: anywhere;
 }
 
 .metric dd {
@@ -91,6 +112,25 @@
   font-size: 1.375rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.visibilityMetrics .metric dd {
+  font-size: 1.125rem;
+}
+
+.change {
+  display: block;
+  margin-block-start: 0.25rem;
+  color: var(--zen-fg-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.deviceSummary {
+  inline-size: fit-content;
+  padding-block: 0.625rem;
+  cursor: pointer;
+  font-weight: 500;
 }
 
 .tableRegion {
@@ -102,12 +142,6 @@
   inline-size: 100%;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
-}
-
-.table caption {
-  margin-block-end: 0.375rem;
-  text-align: start;
-  font-weight: 600;
 }
 
 .table th,

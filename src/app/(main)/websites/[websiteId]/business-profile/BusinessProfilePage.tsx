@@ -3,29 +3,42 @@
 import { Button, Column, Heading, Icon, Row, Text } from '@umami/react-zen';
 import { format } from 'date-fns';
 import { useFormatter, useTranslations } from 'next-intl';
-import Papa from 'papaparse';
 import { useId, useState } from 'react';
 import Link from '@/components/common/Link';
 import { LoadingPanel } from '@/components/common/LoadingPanel';
 import { Panel } from '@/components/common/Panel';
-import {
-  useApi,
-  useLocale,
-  useNavigation,
-  useSearchConsoleQuery,
-  useTimezone,
-} from '@/components/hooks';
-import { ArrowUpRight, ChevronDown, Download } from '@/components/icons';
+import { useApi, useLocale, useNavigation, useTimezone } from '@/components/hooks';
+import { ArrowRight, ChevronDown } from '@/components/icons';
 import { DateFilter } from '@/components/input/DateFilter';
 import type {
   BusinessProfileReport,
   BusinessProfileReportList,
 } from '@/lib/business-profile/schema';
-import { getDateRangeValue, parseDateRange } from '@/lib/date';
+import { getCompareDate, getDateRangeValue, parseDateRange } from '@/lib/date';
 import styles from './BusinessProfilePage.module.css';
 
 const DEFAULT_LIVE_PERIOD = '30day';
 const LIVE_REFRESH_INTERVAL = 5 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const ACTIONS = ['websiteClicks', 'callClicks', 'directions'] as const;
+
+type ReportPeriod = Pick<BusinessProfileReport, 'startDate' | 'endDate'>;
+
+function previousPeriod(period: ReportPeriod): ReportPeriod | undefined {
+  // UTC anchors preserve the number of calendar days across daylight-saving transitions.
+  const { startDate, endDate } = getCompareDate(
+    'prev',
+    new Date(period.startDate),
+    new Date(Date.parse(period.endDate) + DAY_MS - 1),
+  );
+
+  if (startDate && endDate) {
+    return {
+      startDate: startDate.toISOString().slice(0, 10),
+      endDate: endDate.toISOString().slice(0, 10),
+    };
+  }
+}
 
 export function BusinessProfilePage({ websiteId }: { websiteId: string }) {
   const t = useTranslations('businessProfile');
@@ -73,7 +86,6 @@ function LiveBusinessProfile({
   reports: BusinessProfileReport[];
 }) {
   const t = useTranslations('businessProfile');
-  const intl = useFormatter();
   const { locale } = useLocale();
   const { timezone } = useTimezone();
   const { get, useQuery } = useApi();
@@ -119,20 +131,14 @@ function LiveBusinessProfile({
             </div>
           </Panel>
         )}
-        {!live.isError && report && report.endDate < endDate && (
-          <Text color="muted">
-            {t('liveAvailableThrough', {
-              date: intl.dateTime(new Date(`${report.endDate}T00:00:00Z`), {
-                dateStyle: 'medium',
-                timeZone: 'UTC',
-              }),
-            })}
-          </Text>
-        )}
       </div>
       <LoadingPanel isLoading={live.isLoading} minHeight="150px">
         {report ? (
-          <ProfileReport websiteId={websiteId} report={report} live />
+          <ProfileReport
+            websiteId={websiteId}
+            report={report}
+            selectedPeriod={{ startDate, endDate }}
+          />
         ) : (
           <SavedBusinessProfile websiteId={websiteId} reports={reports} />
         )}
@@ -191,228 +197,210 @@ function SavedBusinessProfile({
   );
 }
 
-function ProfileReport({
-  websiteId,
-  report,
-  live = false,
+function ReportMetrics({
+  values,
+  secondary = false,
 }: {
-  websiteId: string;
-  report: BusinessProfileReport;
-  live?: boolean;
+  values: { label: string; value: string; change?: string }[];
+  secondary?: boolean;
 }) {
   return (
-    <>
-      <ProfilePerformance report={report} live={live} />
-      <SearchConsoleSummary
-        key={`${report.startDate}:${report.endDate}`}
-        websiteId={websiteId}
-        report={report}
-      />
-    </>
-  );
-}
-
-function ReportMetrics({ values }: { values: { label: string; value: string }[] }) {
-  return (
-    <dl className={styles.metrics}>
-      {values.map(({ label, value }) => (
+    <dl className={secondary ? styles.visibilityMetrics : styles.actionMetrics}>
+      {values.map(({ label, value, change }) => (
         <div key={label} className={styles.metric}>
           <dt>{label}</dt>
-          <dd>{value}</dd>
+          <dd>
+            {value}
+            {change && <span className={styles.change}>{change}</span>}
+          </dd>
         </div>
       ))}
     </dl>
   );
 }
 
-function ProfilePerformance({ report, live }: { report: BusinessProfileReport; live: boolean }) {
+function ProfileReport({
+  websiteId,
+  report,
+  selectedPeriod,
+}: {
+  websiteId: string;
+  report: BusinessProfileReport;
+  selectedPeriod?: ReportPeriod;
+}) {
   const t = useTranslations('businessProfile');
   const intl = useFormatter();
   const { timezone } = useTimezone();
+  const { renderUrl } = useNavigation();
+  const { get, useQuery } = useApi();
   const captionId = useId();
-  const {
-    searchMobile,
-    searchDesktop,
-    mapsMobile,
-    mapsDesktop,
-    callClicks,
-    directions,
-    websiteClicks,
-  } = report.metrics;
+  const live = !!selectedPeriod;
+  const empty = live && Object.values(report.metrics).every(value => value === null);
+  const prior =
+    live && ACTIONS.some(metric => report.metrics[metric] !== null)
+      ? previousPeriod(report)
+      : undefined;
+  const comparison = useQuery<BusinessProfileReportList>({
+    queryKey: ['business-profile', websiteId, prior?.startDate, prior?.endDate],
+    queryFn: () => get(`/websites/${websiteId}/business-profile`, prior),
+    enabled: !!prior,
+    retry: false,
+    staleTime: LIVE_REFRESH_INTERVAL,
+  });
+  const priorReport = comparison.data?.liveReport;
+  const priorMetrics =
+    priorReport && priorReport.endDate === prior?.endDate ? priorReport.metrics : undefined;
+
+  const { searchMobile, searchDesktop, mapsMobile, mapsDesktop } = report.metrics;
   const searchViews =
     searchMobile === null || searchDesktop === null ? null : searchMobile + searchDesktop;
   const mapsViews = mapsMobile === null || mapsDesktop === null ? null : mapsMobile + mapsDesktop;
   const formatCount = (count: number | null) =>
     count === null ? t('notAvailable') : intl.number(count);
+  const formatPeriod = ({ startDate, endDate }: ReportPeriod) =>
+    intl.dateTimeRange(new Date(startDate), new Date(endDate), {
+      dateStyle: 'medium',
+      timeZone: 'UTC',
+    });
   const queriedAt = intl.dateTime(new Date(report.importedAt), {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: timezone,
   });
-  const period = intl.dateTimeRange(
-    new Date(`${report.startDate}T00:00:00Z`),
-    new Date(`${report.endDate}T00:00:00Z`),
-    { dateStyle: 'medium', timeZone: 'UTC' },
+  const actions = ACTIONS.map(metric => {
+    const current = report.metrics[metric];
+    const previous = priorMetrics?.[metric];
+    return {
+      label: t(metric),
+      value: formatCount(current),
+      change:
+        current === null || previous == null
+          ? undefined
+          : intl.number(current - previous, { signDisplay: 'exceptZero' }),
+    };
+  });
+  const hasComparison = actions.some(action => action.change !== undefined);
+  const displayPeriod = selectedPeriod ?? report;
+  const date = getDateRangeValue(
+    new Date(`${displayPeriod.startDate}T00:00:00`),
+    new Date(`${displayPeriod.endDate}T23:59:59.999`),
   );
-  const description = live
-    ? t('liveSource', { period, queriedAt })
-    : t('savedSource', { queriedAt });
-
-  if (live && Object.values(report.metrics).every(value => value === null)) {
-    return (
-      <Panel title={report.businessName} description={description}>
-        <Text>{t('liveEmpty')}</Text>
-      </Panel>
-    );
-  }
-
-  return (
-    <Panel title={report.businessName} description={description}>
-      <ReportMetrics
-        values={[
-          { label: t('searchViews'), value: formatCount(searchViews) },
-          { label: t('mapsViews'), value: formatCount(mapsViews) },
-          { label: t('websiteClicks'), value: formatCount(websiteClicks) },
-          { label: t('callClicks'), value: formatCount(callClicks) },
-          { label: t('directions'), value: formatCount(directions) },
-        ]}
-      />
-      <div className={styles.tableRegion} role="region" tabIndex={0} aria-labelledby={captionId}>
-        <table className={styles.table}>
-          <caption id={captionId}>{t('viewsByDevice')}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t('surface')}</th>
-              <th scope="col">{t('mobile')}</th>
-              <th scope="col">{t('desktop')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">{t('googleSearch')}</th>
-              <td>{formatCount(searchMobile)}</td>
-              <td>{formatCount(searchDesktop)}</td>
-            </tr>
-            <tr>
-              <th scope="row">{t('googleMaps')}</th>
-              <td>{formatCount(mapsMobile)}</td>
-              <td>{formatCount(mapsDesktop)}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </Panel>
-  );
-}
-
-function SearchConsoleSummary({
-  websiteId,
-  report,
-}: {
-  websiteId: string;
-  report: BusinessProfileReport;
-}) {
-  const t = useTranslations('businessProfile');
-  const searches = useTranslations('searchConsole');
-  const intl = useFormatter();
-  const { renderUrl } = useNavigation();
-  const startDate = new Date(`${report.startDate}T00:00:00`);
-  const endDate = new Date(`${report.endDate}T23:59:59.999`);
-  // Explicit ranges in Umami are encoded as local boundary timestamps.
-  const searchesUrl = renderUrl(`/websites/${websiteId}/search-console`, {
-    date: getDateRangeValue(startDate, endDate),
+  const linkedPeriod = {
+    date,
     offset: undefined,
+    unit: undefined,
     search: undefined,
     page: undefined,
-  });
-  const query = useSearchConsoleQuery({
-    websiteId,
-    startDate,
-    endDate,
-    dimension: 'date',
-    limit: 1000,
-  });
-  const rows = query.data?.rows ?? [];
-  let clicks = 0;
-  let impressions = 0;
-  let position = 0;
-
-  for (const row of rows) {
-    clicks += row.clicks;
-    impressions += row.impressions;
-    position += row.position * row.impressions;
-  }
-
-  const csv = rows.length
-    ? Papa.unparse(
-        [...rows]
-          .sort((a, b) => a.key.localeCompare(b.key))
-          .map(row => ({
-            date: row.key,
-            clicks: row.clicks,
-            impressions: row.impressions,
-            ctr: row.ctr,
-            position: row.position,
-          })),
-        { escapeFormulae: true },
-      )
-    : undefined;
+  };
 
   return (
-    <Panel title="Search Console" description={t('searchConsoleSource')}>
-      <LoadingPanel isLoading={query.isLoading} minHeight="100px">
-        {query.error ? (
-          <Text role="alert">{t('searchConsoleFailed')}</Text>
-        ) : rows.length ? (
-          <ReportMetrics
-            values={[
-              { label: searches('clicks'), value: intl.number(clicks) },
-              { label: searches('impressions'), value: intl.number(impressions) },
-              {
-                label: searches('ctr'),
-                value: impressions
-                  ? intl.number(clicks / impressions, {
-                      style: 'percent',
-                      minimumFractionDigits: 1,
-                      maximumFractionDigits: 1,
-                    })
-                  : t('notAvailable'),
-              },
-              {
-                label: searches('averagePosition'),
-                value: impressions
-                  ? intl.number(position / impressions, {
-                      minimumFractionDigits: 1,
-                      maximumFractionDigits: 1,
-                    })
-                  : t('notAvailable'),
-              },
-            ]}
-          />
+    <>
+      <Panel
+        title={report.businessName}
+        description={
+          live
+            ? t('liveSource', { period: formatPeriod(displayPeriod), queriedAt })
+            : t('savedSource', { queriedAt })
+        }
+      >
+        {empty ? (
+          <Text>{t('liveEmpty')}</Text>
         ) : (
-          <Text>{t('searchConsoleEmpty')}</Text>
+          <Column gap="4">
+            {live && (
+              <Text color="muted" size="sm">
+                {t.rich('liveAvailableThrough', {
+                  time: chunks => <time dateTime={report.endDate}>{chunks}</time>,
+                  date: intl.dateTime(new Date(report.endDate), {
+                    dateStyle: 'medium',
+                    timeZone: 'UTC',
+                  }),
+                })}
+              </Text>
+            )}
+            <Column gap="2">
+              <Heading as="h3" size="lg">
+                {t('actions')}
+              </Heading>
+              {prior && (
+                <Text color="muted" size="sm">
+                  {hasComparison
+                    ? t('comparisonPeriod', { period: formatPeriod(prior) })
+                    : comparison.isLoading
+                      ? t('comparisonLoading')
+                      : t('comparisonUnavailable')}
+                </Text>
+              )}
+              <ReportMetrics values={actions} />
+            </Column>
+            <Column gap="2">
+              <Heading as="h3" size="lg">
+                {t('visibility')}
+              </Heading>
+              <ReportMetrics
+                secondary
+                values={[
+                  { label: t('searchViews'), value: formatCount(searchViews) },
+                  { label: t('mapsViews'), value: formatCount(mapsViews) },
+                ]}
+              />
+              <details>
+                <summary id={captionId} className={styles.deviceSummary}>
+                  {t('viewsByDevice')}
+                </summary>
+                <div
+                  className={styles.tableRegion}
+                  role="region"
+                  tabIndex={0}
+                  aria-labelledby={captionId}
+                >
+                  <table className={styles.table} aria-labelledby={captionId}>
+                    <thead>
+                      <tr>
+                        <th scope="col">{t('surface')}</th>
+                        <th scope="col">{t('mobile')}</th>
+                        <th scope="col">{t('desktop')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <th scope="row">{t('googleSearch')}</th>
+                        <td>{formatCount(searchMobile)}</td>
+                        <td>{formatCount(searchDesktop)}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">{t('googleMaps')}</th>
+                        <td>{formatCount(mapsMobile)}</td>
+                        <td>{formatCount(mapsDesktop)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </Column>
+          </Column>
         )}
-      </LoadingPanel>
+      </Panel>
       <Row gap="4" wrap="wrap">
-        <Link href={searchesUrl} className={styles.action}>
+        <Link
+          href={renderUrl(`/websites/${websiteId}/search-console`, linkedPeriod)}
+          className={styles.action}
+        >
           {t('openSearches')}
           <Icon size="sm">
-            <ArrowUpRight aria-hidden="true" />
+            <ArrowRight aria-hidden="true" />
           </Icon>
         </Link>
-        {csv && (
-          <a
-            className={styles.action}
-            href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}
-            download={`search-console-${report.startDate}-${report.endDate}.csv`}
-          >
-            <Icon size="sm">
-              <Download aria-hidden="true" />
-            </Icon>
-            {t('downloadSearchConsole')}
-          </a>
-        )}
+        <Link
+          href={renderUrl(`/websites/${websiteId}/goals`, linkedPeriod)}
+          className={styles.action}
+        >
+          {t('openGoals')}
+          <Icon size="sm">
+            <ArrowRight aria-hidden="true" />
+          </Icon>
+        </Link>
       </Row>
-    </Panel>
+    </>
   );
 }

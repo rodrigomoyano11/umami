@@ -152,6 +152,17 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
       })
     : null;
 
+  const lastFinalDay =
+    !includePreliminary && !daily.isPlaceholderData && !daily.error
+      ? daily.data?.rows.reduce((last, row) => (row.key > last ? row.key : last), '')
+      : undefined;
+  const dayStatus = lastFinalDay
+    ? t.rich('googleDataThrough', {
+        time: chunks => <time dateTime={lastFinalDay}>{chunks}</time>,
+        date: intl.dateTime(new Date(lastFinalDay), { dateStyle: 'medium', timeZone: 'UTC' }),
+      })
+    : null;
+
   const setupProblem = getSetupProblem(daily.error);
   // Cloud enforces the plan too; it wins if the dashboard's view of the plan is stale.
   const placeholder =
@@ -163,8 +174,13 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
 
   return (
     <Column gap>
-      <Column gap={todayStatus || hourStatus ? '2' : undefined}>
+      <Column gap={todayStatus || hourStatus || dayStatus ? '2' : undefined}>
         <WebsiteControls websiteId={websiteId} allowFilter={false} />
+        {dayStatus && (
+          <Text color="muted" size="sm" role="status">
+            {dayStatus}
+          </Text>
+        )}
         {includePreliminary && (
           <Row role="status" alignItems="center" gap="2" wrap="wrap">
             {hasProvisionalData ? (

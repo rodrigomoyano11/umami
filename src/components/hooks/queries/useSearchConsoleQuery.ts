@@ -109,6 +109,7 @@ export function useSearchConsoleQuery(
   return {
     data: query.data,
     isLoading: query.isLoading,
+    isPlaceholderData: query.isPlaceholderData,
     isRefreshing: autoRefresh && query.isRefetching,
     // Keep the last successful results through a temporary outage during a refresh.
     error: autoRefresh && query.isRefetchError && canRefresh(query.error) ? null : query.error,
