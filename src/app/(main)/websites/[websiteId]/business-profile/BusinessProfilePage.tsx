@@ -23,14 +23,11 @@ import { ChevronDown } from '@/components/icons';
 import { DateFilter } from '@/components/input/DateFilter';
 import { MetricCard } from '@/components/metrics/MetricCard';
 import { MetricsBar } from '@/components/metrics/MetricsBar';
-import {
-  type BusinessProfilePeriod,
-  getPreviousBusinessProfilePeriod,
-} from '@/lib/business-profile/period';
 import type {
   BusinessProfileReport,
   BusinessProfileReportList,
 } from '@/lib/business-profile/schema';
+import { type CalendarPeriod, getPreviousCalendarPeriod } from '@/lib/calendar-period';
 import { parseDateRange } from '@/lib/date';
 import styles from './BusinessProfilePage.module.css';
 
@@ -229,7 +226,7 @@ function ProfileReport({
 }: {
   websiteId: string;
   report: BusinessProfileReport;
-  selectedPeriod?: BusinessProfilePeriod;
+  selectedPeriod?: CalendarPeriod;
 }) {
   const t = useTranslations('businessProfile');
   const intl = useFormatter();
@@ -239,7 +236,7 @@ function ProfileReport({
   const empty = live && Object.values(report.metrics).every(value => value === null);
   const prior =
     selectedPeriod && ACTIONS.some(metric => report.metrics[metric] !== null)
-      ? getPreviousBusinessProfilePeriod(selectedPeriod, report.endDate)
+      ? getPreviousCalendarPeriod(selectedPeriod, report.endDate)
       : undefined;
   const comparison = useQuery<BusinessProfileReportList>({
     queryKey: ['business-profile', websiteId, prior?.startDate, prior?.endDate],

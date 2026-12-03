@@ -11,7 +11,7 @@ import {
   Tabs,
   Text,
 } from '@umami/react-zen';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { formatInTimeZone } from 'date-fns-tz';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
@@ -22,6 +22,7 @@ import { LoadingPanel } from '@/components/common/LoadingPanel';
 import { Panel } from '@/components/common/Panel';
 import {
   type SearchConsoleError,
+  type SearchConsoleRow,
   useConfig,
   useDateRange,
   useMessages,
@@ -34,6 +35,7 @@ import { Search } from '@/components/icons';
 import { WebsiteDateFilter } from '@/components/input/WebsiteDateFilter';
 import { MetricCard } from '@/components/metrics/MetricCard';
 import { MetricsBar } from '@/components/metrics/MetricsBar';
+import { getPreviousCalendarPeriod } from '@/lib/calendar-period';
 import { formatLongNumber } from '@/lib/format';
 import { SearchConsoleChart } from './SearchConsoleChart';
 import { SearchConsoleHourlyChart } from './SearchConsoleHourlyChart';
@@ -88,6 +90,7 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
   const config = useConfig();
   const {
     dateRange: { startDate: rangeStart, endDate: rangeEnd, unit, value },
+    isAllTime,
     offset,
   } = useDateRange({ timezone });
   const includePreliminary =
@@ -154,6 +157,24 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
     !includePreliminary && !daily.isPlaceholderData && !daily.error
       ? daily.data?.rows.reduce((last, row) => (row.key > last ? row.key : last), '')
       : undefined;
+  const previousPeriod =
+    !isAllTime && lastFinalDay && config?.searchConsoleWebsiteId === websiteId && !config.cloudMode
+      ? getPreviousCalendarPeriod({ startDate: startDay, endDate: endDay }, lastFinalDay)
+      : undefined;
+  const previous = useSearchConsoleQuery(
+    {
+      websiteId,
+      startDate: previousPeriod ? parseISO(previousPeriod.startDate) : startDate,
+      endDate: previousPeriod ? parseISO(previousPeriod.endDate) : endDate,
+      dimension: 'date',
+      limit: 1000,
+    },
+    { enabled: !!previousPeriod },
+  );
+  const previousRows =
+    previousPeriod && !previous.error && !previous.isPlaceholderData && previous.data?.rows.length
+      ? previous.data.rows
+      : undefined;
   const lastExpectedDay = endDay < googleToday ? endDay : googleToday;
   const dayStatus =
     lastFinalDay && lastFinalDay < lastExpectedDay
@@ -218,7 +239,9 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
                 error={daily.error}
                 minHeight="120px"
               >
-                {daily.data && <SearchConsoleMetrics rows={daily.data.rows} />}
+                {daily.data && (
+                  <SearchConsoleMetrics rows={daily.data.rows} previousRows={previousRows} />
+                )}
               </LoadingPanel>
             )}
             {includePreliminary ? (
@@ -306,34 +329,58 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
   );
 }
 
-function SearchConsoleMetrics({
-  rows,
-}: {
-  rows: { clicks: number; impressions: number; position: number }[];
-}) {
-  const t = useTranslations('searchConsole');
+function summarizeMetrics(rows: SearchConsoleRow[]) {
   const clicks = rows.reduce((sum, row) => sum + row.clicks, 0);
   const impressions = rows.reduce((sum, row) => sum + row.impressions, 0);
   // Google's average position is weighted by impressions.
   const position = impressions
     ? rows.reduce((sum, row) => sum + row.position * row.impressions, 0) / impressions
-    : 0;
-  const ctr = impressions ? clicks / impressions : 0;
+    : null;
+  const ctr = impressions ? clicks / impressions : null;
+
+  return { clicks, impressions, ctr, position };
+}
+
+function SearchConsoleMetrics({
+  rows,
+  previousRows,
+}: {
+  rows: SearchConsoleRow[];
+  previousRows?: SearchConsoleRow[];
+}) {
+  const t = useTranslations('searchConsole');
+  const current = summarizeMetrics(rows);
+  const previous = previousRows ? summarizeMetrics(previousRows) : undefined;
+  const cards = [
+    { key: 'clicks', label: t('clicks'), formatValue: formatLongNumber },
+    { key: 'impressions', label: t('impressions'), formatValue: formatLongNumber },
+    { key: 'ctr', label: t('ctr'), formatValue: (n: number) => `${(n * 100).toFixed(1)}%` },
+    {
+      key: 'position',
+      label: t('averagePosition'),
+      formatValue: (n: number) => (n ? n.toFixed(1) : '-'),
+    },
+  ] as const;
 
   return (
     <MetricsBar>
-      <MetricCard value={clicks} label={t('clicks')} formatValue={formatLongNumber} />
-      <MetricCard value={impressions} label={t('impressions')} formatValue={formatLongNumber} />
-      <MetricCard
-        value={ctr}
-        label={t('ctr')}
-        formatValue={(n: number) => `${(n * 100).toFixed(1)}%`}
-      />
-      <MetricCard
-        value={position}
-        label={t('averagePosition')}
-        formatValue={(n: number) => (n ? n.toFixed(1) : '-')}
-      />
+      {cards.map(({ key, label, formatValue }) => {
+        const value = current[key];
+        const baseline = previous?.[key];
+        const change = value !== null && baseline != null ? value - baseline : undefined;
+
+        return (
+          <MetricCard
+            key={key}
+            value={value ?? 0}
+            label={label}
+            formatValue={formatValue}
+            change={change}
+            showChange={change !== undefined}
+            reverseColors={key === 'position'}
+          />
+        );
+      })}
     </MetricsBar>
   );
 }

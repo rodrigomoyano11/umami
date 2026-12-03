@@ -1,14 +1,13 @@
-import { getCompareDate } from '@/lib/date';
-import type { BusinessProfileReport } from './schema';
+import { getCompareDate } from './date';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export type BusinessProfilePeriod = Pick<BusinessProfileReport, 'startDate' | 'endDate'>;
+export type CalendarPeriod = { startDate: string; endDate: string };
 
-export function getPreviousBusinessProfilePeriod(
-  selected: BusinessProfilePeriod,
+export function getPreviousCalendarPeriod(
+  selected: CalendarPeriod,
   dataThrough: string,
-): BusinessProfilePeriod | undefined {
+): CalendarPeriod | undefined {
   // Preserve Overview's anchor at the start of the previous period. Google provides
   // calendar days, so clip at the UTC boundary after the last reported day.
   const { startDate, endDate } = getCompareDate(
