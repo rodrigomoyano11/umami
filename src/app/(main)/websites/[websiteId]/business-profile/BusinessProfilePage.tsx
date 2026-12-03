@@ -59,7 +59,6 @@ export function BusinessProfilePage({ websiteId }: { websiteId: string }) {
     <Column gap="4">
       {profile.isError && !profile.data ? (
         <Panel>
-          <Heading size="2xl">{t('title')}</Heading>
           <Text role="status">{t('loadFailed')}</Text>
           <div>
             <Button onPress={() => void profile.refetch()}>{t('retry')}</Button>
@@ -71,7 +70,6 @@ export function BusinessProfilePage({ websiteId }: { websiteId: string }) {
             <LiveBusinessProfile websiteId={websiteId} reports={reports} />
           ) : (
             <Column gap="4">
-              <Heading size="2xl">{t('title')}</Heading>
               <Panel>
                 <Text role="status">{t('liveNotConfigured')}</Text>
               </Panel>
@@ -125,8 +123,7 @@ function LiveBusinessProfile({
 
   return (
     <Column gap="4">
-      <Row alignItems="start" justifyContent="space-between" gap="3" wrap="wrap">
-        <Heading size="2xl">{t('title')}</Heading>
+      <Row justifyContent="flex-end">
         <Column gap="1" alignItems="end" maxWidth="100%">
           <DateFilter
             className={styles.livePeriod}
@@ -256,14 +253,11 @@ function ProfileReport({
       ? priorReport.metrics
       : undefined;
 
-  const formatPeriod = ({ startDate, endDate }: BusinessProfilePeriod) =>
-    intl.dateTimeRange(new Date(startDate), new Date(endDate), {
-      dateStyle: 'medium',
-      timeZone: 'UTC',
-    });
-  const hasComparison = ACTIONS.some(
-    metric => report.metrics[metric] !== null && priorMetrics?.[metric] != null,
-  );
+  const queriedAt = intl.dateTime(new Date(report.importedAt), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: timezone,
+  });
 
   return (
     <>
@@ -271,13 +265,7 @@ function ProfileReport({
         <Column gap="2">
           <Heading size="lg">{report.businessName}</Heading>
           <Text color="muted" size="sm">
-            {t('savedSource', {
-              queriedAt: intl.dateTime(new Date(report.importedAt), {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-                timeZone: timezone,
-              }),
-            })}
+            {t('savedSource', { queriedAt })}
           </Text>
         </Column>
       )}
@@ -287,21 +275,7 @@ function ProfileReport({
         </Panel>
       ) : (
         <>
-          <Column gap="2" className={styles.actions}>
-            <Row gap="3" wrap="wrap" justifyContent="space-between" alignItems="center">
-              <Heading as="h3" size="lg">
-                {t('actions')}
-              </Heading>
-              {prior && (
-                <Text color="muted" size="sm">
-                  {hasComparison
-                    ? t('comparisonPeriod', { period: formatPeriod(prior) })
-                    : comparison.isLoading
-                      ? t('comparisonLoading')
-                      : t('comparisonUnavailable')}
-                </Text>
-              )}
-            </Row>
+          <div className={styles.actions}>
             <div className={styles.metricLayout}>
               <MetricsBar columns="var(--profile-action-columns)">
                 {ACTIONS.map(metric => {
@@ -324,9 +298,19 @@ function ProfileReport({
                 })}
               </MetricsBar>
             </div>
-          </Column>
+          </div>
           <ProfileVisibility metrics={report.metrics} />
         </>
+      )}
+      {live && (
+        <Row justifyContent="flex-end">
+          <Text color="muted" size="sm">
+            {t.rich('lastChecked', {
+              time: chunks => <time dateTime={report.importedAt}>{chunks}</time>,
+              dateTime: queriedAt,
+            })}
+          </Text>
+        </Row>
       )}
     </>
   );

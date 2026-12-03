@@ -591,7 +591,6 @@
   },
   "businessProfile": {
     "nav": "Business Profile",
-    "title": "Business Profile",
     "period": "Period",
     "savedPeriod": "Saved period",
     "savedSource": "Google Business Profile snapshot saved on {queriedAt}.",
@@ -614,11 +613,8 @@
     "googleSearch": "Google Search",
     "googleMaps": "Google Maps",
     "notAvailable": "Unavailable",
-    "actions": "Actions on the profile",
     "visibility": "Profile views",
-    "comparisonPeriod": "Previous period · {period}",
-    "comparisonLoading": "Loading the previous period…",
-    "comparisonUnavailable": "Previous period comparison unavailable."
+    "lastChecked": "Last checked <time>{dateTime}</time>"
   },
   "searchConsole": {
     "description": "See which Google searches bring visitors to your website.",

@@ -591,7 +591,6 @@
   },
   "businessProfile": {
     "nav": "Perfil de Negocio",
-    "title": "Perfil de Negocio",
     "period": "Período",
     "savedPeriod": "Período guardado",
     "savedSource": "Informe del Perfil de Negocio de Google guardado el {queriedAt}.",
@@ -614,11 +613,8 @@
     "googleSearch": "Búsqueda de Google",
     "googleMaps": "Google Maps",
     "notAvailable": "No disponible",
-    "actions": "Acciones en la ficha",
     "visibility": "Vistas de la ficha",
-    "comparisonPeriod": "Período anterior · {period}",
-    "comparisonLoading": "Cargando el período anterior…",
-    "comparisonUnavailable": "Comparación con el período anterior no disponible."
+    "lastChecked": "Última consulta el <time>{dateTime}</time>"
   },
   "searchConsole": {
     "description": "Descubre qué búsquedas de Google traen visitantes a tu sitio web.",
