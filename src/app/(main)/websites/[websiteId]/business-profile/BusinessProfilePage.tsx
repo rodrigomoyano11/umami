@@ -21,6 +21,7 @@ import { Panel } from '@/components/common/Panel';
 import { useApi, useLocale, useNavigation, useTimezone } from '@/components/hooks';
 import { ChevronDown } from '@/components/icons';
 import { DateFilter } from '@/components/input/DateFilter';
+import { DateRangeNavigation } from '@/components/input/DateRangeNavigation';
 import { MetricCard } from '@/components/metrics/MetricCard';
 import { MetricsBar } from '@/components/metrics/MetricsBar';
 import type {
@@ -28,7 +29,7 @@ import type {
   BusinessProfileReportList,
 } from '@/lib/business-profile/schema';
 import { type CalendarPeriod, getPreviousCalendarPeriod } from '@/lib/calendar-period';
-import { parseDateRange } from '@/lib/date';
+import { getDateRangeValue, getOffsetDateRange, parseDateRange } from '@/lib/date';
 import styles from './BusinessProfilePage.module.css';
 
 const DEFAULT_LIVE_PERIOD = '30day';
@@ -96,12 +97,20 @@ function LiveBusinessProfile({
     query.date && !query.date.endsWith(':all') ? query.date : DEFAULT_LIVE_PERIOD;
   const parsedPeriod = parseDateRange(selectedPeriod, undefined, locale, timezone);
   const today = parseDateRange('0day', undefined, locale, timezone).endDate;
-  const period =
+  const basePeriod =
     parsedPeriod &&
     parsedPeriod.startDate <= parsedPeriod.endDate &&
     parsedPeriod.startDate <= today
       ? parsedPeriod
       : parseDateRange(DEFAULT_LIVE_PERIOD, undefined, locale, timezone);
+  const isCustomRange = basePeriod.value.startsWith('range:');
+  const requestedOffset = Number(query.offset ?? 0);
+  const shiftedPeriod =
+    !isCustomRange && Number.isSafeInteger(requestedOffset) && requestedOffset < 0
+      ? getOffsetDateRange(basePeriod, requestedOffset)
+      : basePeriod;
+  const period = shiftedPeriod.startDate <= shiftedPeriod.endDate ? shiftedPeriod : basePeriod;
+  const offset = period.offset ?? 0;
   const startDate = format(period.startDate, 'yyyy-MM-dd');
   const selectedEndDate = format(period.endDate, 'yyyy-MM-dd');
   const endDate = period.endDate > today ? format(today, 'yyyy-MM-dd') : selectedEndDate;
@@ -122,15 +131,31 @@ function LiveBusinessProfile({
     <Column gap="4">
       <Row justifyContent="flex-end">
         <Column gap="1" alignItems="end" maxWidth="100%">
-          <DateFilter
-            className={styles.livePeriod}
-            buttonProps={{ 'aria-label': t('period') }}
-            value={period.value}
-            showAllTime={false}
-            onChange={date =>
-              router.push(updateParams({ date, offset: undefined, unit: undefined }))
-            }
-          />
+          <Row gap wrap="wrap" justifyContent="flex-end">
+            {!isCustomRange && (
+              <DateRangeNavigation
+                onIncrement={increment =>
+                  router.push(
+                    updateParams({
+                      date: basePeriod.value,
+                      offset: offset + increment || undefined,
+                    }),
+                  )
+                }
+                disableForward={offset === 0}
+              />
+            )}
+            <DateFilter
+              className={styles.livePeriod}
+              buttonProps={{ 'aria-label': t('period') }}
+              value={offset ? getDateRangeValue(period.startDate, period.endDate) : period.value}
+              renderDate={offset !== 0}
+              showAllTime={false}
+              onChange={date =>
+                router.push(updateParams({ date, offset: undefined, unit: undefined }))
+              }
+            />
+          </Row>
           {dataThrough && (
             <Text color="muted" size="sm" role="status">
               {t.rich('liveAvailableThrough', {

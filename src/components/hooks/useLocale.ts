@@ -29,6 +29,7 @@ export function useLocale() {
       label: {
         monitoring: enUS.label.monitoring,
         'language-default': enUS.label['language-default'],
+        'next-period': enUS.label['next-period'],
         '12-hour': enUS.label['12-hour'],
         '24-hour': enUS.label['24-hour'],
         'time-format': enUS.label['time-format'],

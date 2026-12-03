@@ -312,6 +312,7 @@ export const labels: Record<string, string> = {
   current: 'label.current',
   previous: 'label.previous',
   previousPeriod: 'label.previous-period',
+  nextPeriod: 'label.next-period',
   previousYear: 'label.previous-year',
   lastSeen: 'label.last-seen',
   firstSeen: 'label.first-seen',

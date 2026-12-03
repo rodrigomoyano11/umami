@@ -1,10 +1,10 @@
-import { Button, Icon, ListItem, Row, Select, Text } from '@umami/react-zen';
+import { ListItem, Row, Select, Text } from '@umami/react-zen';
 import { isAfter } from 'date-fns';
 import { useMemo } from 'react';
 import { useDateRange, useDateRangeQuery, useMessages, useNavigation } from '@/components/hooks';
-import { ChevronRight } from '@/components/icons';
 import { getDateRangeValue } from '@/lib/date';
 import { DateFilter } from './DateFilter';
+import { DateRangeNavigation } from './DateRangeNavigation';
 
 export interface WebsiteDateFilterProps {
   websiteId?: string;
@@ -64,18 +64,7 @@ export function WebsiteDateFilter({
   return (
     <Row wrap="wrap" gap>
       {showButtons && !isAllTime && !isCustomRange && (
-        <Row gap="1">
-          <Button onPress={() => handleIncrement(-1)} variant="outline">
-            <Icon rotate={180}>
-              <ChevronRight />
-            </Icon>
-          </Button>
-          <Button onPress={() => handleIncrement(1)} variant="outline" isDisabled={disableForward}>
-            <Icon>
-              <ChevronRight />
-            </Icon>
-          </Button>
-        </Row>
+        <DateRangeNavigation onIncrement={handleIncrement} disableForward={disableForward} />
       )}
       <DateFilter
         className="min-w-[200px]"
