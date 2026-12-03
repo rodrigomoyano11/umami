@@ -15,7 +15,6 @@ import { format } from 'date-fns';
 import { formatInTimeZone } from 'date-fns-tz';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
-import { WebsiteControls } from '@/app/(main)/websites/[websiteId]/WebsiteControls';
 import { Badge } from '@/components/common/Badge';
 import { EmptyPlaceholder } from '@/components/common/EmptyPlaceholder';
 import { GridRow } from '@/components/common/GridRow';
@@ -32,6 +31,7 @@ import {
   useWebsite,
 } from '@/components/hooks';
 import { Search } from '@/components/icons';
+import { WebsiteDateFilter } from '@/components/input/WebsiteDateFilter';
 import { MetricCard } from '@/components/metrics/MetricCard';
 import { MetricsBar } from '@/components/metrics/MetricsBar';
 import { formatLongNumber } from '@/lib/format';
@@ -95,16 +95,14 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
     config?.searchConsoleWebsiteId === websiteId &&
     value === '0day' &&
     Number(offset) === 0;
-  const googleToday = includePreliminary
-    ? formatInTimeZone(new Date(), SEARCH_CONSOLE_TIMEZONE, 'yyyy-MM-dd')
-    : undefined;
+  const googleToday = formatInTimeZone(new Date(), SEARCH_CONSOLE_TIMEZONE, 'yyyy-MM-dd');
 
   // Google reports whole days, so the page works in calendar days. useDateRange returns new
   // Date objects on every render (and relative ranges move with the clock), so keying the
   // dates on the day keeps the chart from redrawing on unrelated re-renders. Observe the
   // refresh state so a relative range advances at midnight even if Google returns identical rows.
-  const startDay = googleToday ?? format(rangeStart, 'yyyy-MM-dd');
-  const endDay = googleToday ?? format(rangeEnd, 'yyyy-MM-dd');
+  const startDay = includePreliminary ? googleToday : format(rangeStart, 'yyyy-MM-dd');
+  const endDay = includePreliminary ? googleToday : format(rangeEnd, 'yyyy-MM-dd');
   const startDate = useMemo(() => new Date(`${startDay}T00:00:00`), [startDay]);
   const endDate = useMemo(() => new Date(`${endDay}T23:59:59.999`), [endDay]);
   const range = { startDate, endDate, includePreliminary };
@@ -156,12 +154,14 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
     !includePreliminary && !daily.isPlaceholderData && !daily.error
       ? daily.data?.rows.reduce((last, row) => (row.key > last ? row.key : last), '')
       : undefined;
-  const dayStatus = lastFinalDay
-    ? t.rich('googleDataThrough', {
-        time: chunks => <time dateTime={lastFinalDay}>{chunks}</time>,
-        date: intl.dateTime(new Date(lastFinalDay), { dateStyle: 'medium', timeZone: 'UTC' }),
-      })
-    : null;
+  const lastExpectedDay = endDay < googleToday ? endDay : googleToday;
+  const dayStatus =
+    lastFinalDay && lastFinalDay < lastExpectedDay
+      ? t.rich('googleDataThrough', {
+          time: chunks => <time dateTime={lastFinalDay}>{chunks}</time>,
+          date: intl.dateTime(new Date(lastFinalDay), { dateStyle: 'medium', timeZone: 'UTC' }),
+        })
+      : null;
 
   const setupProblem = getSetupProblem(daily.error);
   // Cloud enforces the plan too; it wins if the dashboard's view of the plan is stale.
@@ -174,13 +174,18 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
 
   return (
     <Column gap>
-      <Column gap={todayStatus || hourStatus || dayStatus ? '2' : undefined}>
-        <WebsiteControls websiteId={websiteId} allowFilter={false} />
-        {dayStatus && (
-          <Text color="muted" size="sm" role="status">
-            {dayStatus}
-          </Text>
-        )}
+      <Column gap={todayStatus || hourStatus ? '2' : undefined}>
+        <Row alignItems="start" justifyContent="space-between" gap="3" wrap="wrap">
+          <Heading size="2xl">{t('searches')}</Heading>
+          <Column gap="1" alignItems="end" maxWidth="100%">
+            <WebsiteDateFilter websiteId={websiteId} />
+            {dayStatus && (
+              <Text color="muted" size="sm" role="status">
+                {dayStatus}
+              </Text>
+            )}
+          </Column>
+        </Row>
         {includePreliminary && (
           <Row role="status" alignItems="center" gap="2" wrap="wrap">
             {hasProvisionalData ? (
@@ -243,7 +248,9 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
             <GridRow layout="two">
               <Panel>
                 <Tabs>
-                  <Heading size="2xl">{t('searches')}</Heading>
+                  <Heading as="h3" size="2xl">
+                    {t('queryBreakdown')}
+                  </Heading>
                   <TabList>
                     <Tab id="query">{t('queries')}</Tab>
                     <Tab id="page">{t('pages')}</Tab>
@@ -258,7 +265,9 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
               </Panel>
               <Panel>
                 <Tabs>
-                  <Heading size="2xl">{tm(labels.audience)}</Heading>
+                  <Heading as="h3" size="2xl">
+                    {tm(labels.audience)}
+                  </Heading>
                   <TabList>
                     <Tab id="country">{t('countries')}</Tab>
                     <Tab id="device">{t('devices')}</Tab>
