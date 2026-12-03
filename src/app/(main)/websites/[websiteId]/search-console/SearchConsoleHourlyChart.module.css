@@ -1,8 +1,24 @@
+.panel {
+  min-block-size: 27.5rem;
+}
+
+.status {
+  min-block-size: 3rem;
+}
+
 .plot {
   height: 260px;
 }
 
 @media (min-width: 48rem) {
+  .panel {
+    min-block-size: 31.25rem;
+  }
+
+  .status {
+    min-block-size: 1.5rem;
+  }
+
   .plot {
     height: 340px;
   }

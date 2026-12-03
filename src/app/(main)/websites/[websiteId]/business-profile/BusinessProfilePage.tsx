@@ -133,34 +133,28 @@ function LiveBusinessProfile({
 
   return (
     <Column gap="4">
-      <Row justifyContent="flex-end">
-        <Column gap="1" alignItems="end" maxWidth="100%">
-          <Row gap wrap="wrap" justifyContent="flex-end">
-            {!isCustomRange && (
-              <DateRangeNavigation
-                onIncrement={increment =>
-                  router.push(
-                    updateParams({
-                      date: basePeriod.value,
-                      offset: offset + increment || undefined,
-                    }),
-                  )
-                }
-                disableForward={offset === 0}
-              />
-            )}
-            <DateFilter
-              className={styles.livePeriod}
-              buttonProps={{ 'aria-label': t('period') }}
-              value={offset ? getDateRangeValue(period.startDate, period.endDate) : period.value}
-              renderDate={offset !== 0}
-              showAllTime={false}
-              onChange={date =>
-                router.push(updateParams({ date, offset: undefined, unit: undefined }))
-              }
-            />
-          </Row>
-        </Column>
+      <Row gap wrap="wrap" justifyContent="flex-end">
+        {!isCustomRange && (
+          <DateRangeNavigation
+            onIncrement={increment =>
+              router.push(
+                updateParams({
+                  date: basePeriod.value,
+                  offset: offset + increment || undefined,
+                }),
+              )
+            }
+            disableForward={offset === 0}
+          />
+        )}
+        <DateFilter
+          className={styles.livePeriod}
+          buttonProps={{ 'aria-label': t('period') }}
+          value={offset ? getDateRangeValue(period.startDate, period.endDate) : period.value}
+          renderDate={offset !== 0}
+          showAllTime={false}
+          onChange={date => router.push(updateParams({ date, offset: undefined, unit: undefined }))}
+        />
       </Row>
       <div className={styles.liveStatus} role="status">
         {live.isError && (

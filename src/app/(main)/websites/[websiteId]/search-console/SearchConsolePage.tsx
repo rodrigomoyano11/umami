@@ -39,6 +39,7 @@ import { getPreviousCalendarPeriod } from '@/lib/calendar-period';
 import { formatLongNumber } from '@/lib/format';
 import { SearchConsoleChart } from './SearchConsoleChart';
 import { SearchConsoleHourlyChart } from './SearchConsoleHourlyChart';
+import hourlyStyles from './SearchConsoleHourlyChart.module.css';
 import { SearchConsoleTable } from './SearchConsoleTable';
 
 const INTEGRATIONS_URL = `${process.env.cloudUrl || ''}/settings/integrations`;
@@ -207,7 +208,13 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
           <WebsiteDateFilter websiteId={websiteId} />
         </Row>
         {includePreliminary && (
-          <Row role="status" alignItems="center" gap="2" wrap="wrap" minHeight="24px">
+          <Row
+            role="status"
+            alignItems="center"
+            gap="2"
+            wrap="wrap"
+            className={hourlyStyles.status}
+          >
             {hasProvisionalData ? (
               <Badge variant="gray" dot={false}>
                 {todayStatus}
@@ -241,10 +248,7 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
               </LoadingPanel>
             )}
             {includePreliminary ? (
-              <Panel
-                minHeight={{ base: '416px', md: '496px' }}
-                aria-busy={hourly.isRefreshing || undefined}
-              >
+              <Panel className={hourlyStyles.panel} aria-busy={hourly.isRefreshing || undefined}>
                 <LoadingPanel isLoading={hourly.isLoading} minHeight="340px">
                   {hasHourlyRows ? (
                     <SearchConsoleHourlyChart data={hourly.data} timezone={timezone} />
