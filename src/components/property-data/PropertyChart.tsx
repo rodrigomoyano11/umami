@@ -18,6 +18,7 @@ import { ListTable } from '@/components/metrics/ListTable';
 import { renderDateLabels } from '@/lib/charts';
 import { CHART_COLORS } from '@/lib/constants';
 import { generateTimeSeries } from '@/lib/date';
+import { formatPropertyValue } from '@/lib/property-format';
 import type { EventDataSeriesPoint, PropertyFilter } from '@/lib/types';
 
 export function PropertyChart({
@@ -114,7 +115,7 @@ export function PropertyChart({
       datasets: keys.map((key, index) => {
         const color = colord(colorMap[key] || CHART_COLORS[index % CHART_COLORS.length]);
         return {
-          label: key,
+          label: formatPropertyValue(propertyName, key),
           data: generateTimeSeries(
             map[key].map(({ t, y }) => ({ x: t, y })),
             startDate,
@@ -129,7 +130,7 @@ export function PropertyChart({
         };
       }),
     };
-  }, [data, startDate, endDate, unit, dateLocale, valueLabels, colorMap]);
+  }, [data, startDate, endDate, unit, dateLocale, valueLabels, colorMap, propertyName]);
 
   const renderXLabel = useCallback(renderDateLabels(unit, locale), [unit, locale]);
   const propertySum = useMemo(
@@ -139,15 +140,15 @@ export function PropertyChart({
   const tableData = useMemo(() => {
     if (!aggregated.length || propertySum === 0) return [];
     return aggregated.map(({ value, total }) => ({
-      label: value,
+      label: formatPropertyValue(propertyName, value),
       count: total,
       percent: 100 * (total / propertySum),
     }));
-  }, [aggregated, propertySum]);
+  }, [aggregated, propertySum, propertyName]);
   const pieChartData = useMemo(() => {
     if (!aggregated.length) return null;
     return {
-      labels: valueLabels,
+      labels: valueLabels.map(value => formatPropertyValue(propertyName, value)),
       datasets: [
         {
           data: aggregated.map(({ total }) => total),
@@ -156,7 +157,7 @@ export function PropertyChart({
         },
       ],
     };
-  }, [aggregated, valueLabels, colorMap]);
+  }, [aggregated, valueLabels, colorMap, propertyName]);
 
   return (
     <Column gap="6">

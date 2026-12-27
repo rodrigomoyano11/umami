@@ -1,7 +1,7 @@
 import { Column, Grid, Label, Text } from '@umami/react-zen';
 import { LoadingPanel } from '@/components/common/LoadingPanel';
 import { useEventDataQuery } from '@/components/hooks';
-import { getDisplayValue } from '@/lib/data';
+import { formatStoredProperty } from '@/lib/property-format';
 
 export function EventData({ websiteId, eventId }: { websiteId: string; eventId: string }) {
   const { data, isLoading, error } = useEventDataQuery(websiteId, eventId);
@@ -13,7 +13,7 @@ export function EventData({ websiteId, eventId }: { websiteId: string; eventId: 
           return (
             <Column key={row.dataKey}>
               <Label>{row.dataKey}</Label>
-              <Text>{getDisplayValue(row)}</Text>
+              <Text>{formatStoredProperty(row)}</Text>
             </Column>
           );
         })}

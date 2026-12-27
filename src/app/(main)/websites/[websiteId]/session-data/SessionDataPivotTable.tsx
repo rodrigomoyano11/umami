@@ -13,17 +13,18 @@ import {
   useNavigation,
   useSessionDataPivotQuery,
 } from '@/components/hooks';
+import { formatPropertyValue } from '@/lib/property-format';
 import type { PropertyFilter } from '@/lib/types';
 
 export function SessionDataPivotTable({
   websiteId,
   propertyName,
-  propertyKeys: providedPropertyKeys,
+  types,
   propertyFilters = [],
 }: {
   websiteId: string;
   propertyName: string;
-  propertyKeys?: string[];
+  types: Map<string, number | undefined>;
   propertyFilters?: PropertyFilter[];
 }) {
   const { t, labels } = useMessages();
@@ -32,10 +33,7 @@ export function SessionDataPivotTable({
 
   const pivotQuery = useSessionDataPivotQuery(websiteId, propertyName, propertyFilters);
 
-  const propertyKeys = useMemo(() => {
-    if (providedPropertyKeys) return providedPropertyKeys;
-    return [];
-  }, [providedPropertyKeys]);
+  const propertyKeys = useMemo(() => Array.from(types.keys()), [types]);
 
   const tableMinWidth = useMemo(
     () => `${72 + 220 + 180 + propertyKeys.length * 160}px`,
@@ -60,13 +58,13 @@ export function SessionDataPivotTable({
         };
 
         row.propertyKeys.forEach((key, i) => {
-          flat[key] = row.propertyValues[i] ?? '';
+          flat[key] = formatPropertyValue(key, row.propertyValues[i] ?? '', types.get(key));
         });
 
         return flat;
       },
     );
-  }, [pivotQuery.data]);
+  }, [pivotQuery.data, types]);
 
   const tableQuery = useMemo(
     () => (pivotQuery.data ? { ...pivotQuery.data, data: tableData } : undefined),

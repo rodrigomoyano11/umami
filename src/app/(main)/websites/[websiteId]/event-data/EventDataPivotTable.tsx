@@ -14,6 +14,7 @@ import {
   useMobile,
   useNavigation,
 } from '@/components/hooks';
+import { formatPropertyValue, propertyTypes } from '@/lib/property-format';
 import type { EventPropertyFilter } from '@/lib/types';
 
 export function EventDataPivotTable({
@@ -32,13 +33,14 @@ export function EventDataPivotTable({
   const propertiesQuery = useEventDataPropertiesQuery(websiteId);
   const pivotQuery = useEventDataPivotQuery(websiteId, eventName, eventFilters);
 
-  const propertyKeys = useMemo(() => {
-    if (!propertiesQuery.data || !eventName) return [];
-    const keys = propertiesQuery.data
-      .filter((e: { eventName: string }) => e.eventName === eventName)
-      .map((e: { propertyName: string }) => e.propertyName);
-    return [...new Set<string>(keys)];
-  }, [propertiesQuery.data, eventName]);
+  const types = useMemo(
+    () =>
+      propertyTypes(
+        propertiesQuery.data?.filter((e: { eventName: string }) => e.eventName === eventName) ?? [],
+      ),
+    [propertiesQuery.data, eventName],
+  );
+  const propertyKeys = useMemo(() => Array.from(types.keys()), [types]);
 
   const tableMinWidth = useMemo(() => {
     return `${72 + 220 + 180 + propertyKeys.length * 160}px`;
@@ -63,12 +65,12 @@ export function EventDataPivotTable({
           createdAt: row.createdAt,
         };
         row.propertyKeys.forEach((key, i) => {
-          flat[key] = row.propertyValues[i] ?? '';
+          flat[key] = formatPropertyValue(key, row.propertyValues[i] ?? '', types.get(key));
         });
         return flat;
       },
     );
-  }, [pivotQuery.data]);
+  }, [pivotQuery.data, types]);
 
   const tableQuery = useMemo(
     () => (pivotQuery.data ? { ...pivotQuery.data, data: tableData } : undefined),

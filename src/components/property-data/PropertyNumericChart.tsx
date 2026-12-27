@@ -17,7 +17,7 @@ import { MetricsBar } from '@/components/metrics/MetricsBar';
 import { renderDateLabels } from '@/lib/charts';
 import { getThemeColors } from '@/lib/colors';
 import { generateTimeSeries } from '@/lib/date';
-import { formatLongNumber } from '@/lib/format';
+import { formatPropertyNumber } from '@/lib/property-format';
 import type { PropertyFilter } from '@/lib/types';
 
 export function PropertyNumericChart({
@@ -128,6 +128,10 @@ export function PropertyNumericChart({
     unit,
   ]);
 
+  const formatValue = useCallback(
+    (value: number | string) => formatPropertyNumber(propertyName, value),
+    [propertyName],
+  );
   const renderXLabel = useCallback(renderDateLabels(unit, locale), [unit, locale]);
 
   return (
@@ -140,27 +144,15 @@ export function PropertyNumericChart({
         minHeight="100px"
       >
         <MetricsBar>
-          <MetricCard
-            label={t(labels.total)}
-            value={stats?.total ?? 0}
-            formatValue={formatLongNumber}
-          />
+          <MetricCard label={t(labels.total)} value={stats?.total ?? 0} formatValue={formatValue} />
           <MetricCard
             label={t(labels.average)}
             value={stats?.average ?? 0}
-            formatValue={formatLongNumber}
+            formatValue={formatValue}
           />
-          <MetricCard label="Median" value={stats?.median ?? 0} formatValue={formatLongNumber} />
-          <MetricCard
-            label={t(labels.max)}
-            value={stats?.max ?? 0}
-            formatValue={formatLongNumber}
-          />
-          <MetricCard
-            label={t(labels.min)}
-            value={stats?.min ?? 0}
-            formatValue={formatLongNumber}
-          />
+          <MetricCard label="Median" value={stats?.median ?? 0} formatValue={formatValue} />
+          <MetricCard label={t(labels.max)} value={stats?.max ?? 0} formatValue={formatValue} />
+          <MetricCard label={t(labels.min)} value={stats?.min ?? 0} formatValue={formatValue} />
         </MetricsBar>
       </LoadingPanel>
       <LoadingPanel
@@ -175,6 +167,8 @@ export function PropertyNumericChart({
             maxDate={endDate}
             unit={unit}
             stacked={false}
+            formatValue={formatValue}
+            renderYLabel={formatValue}
             renderXLabel={renderXLabel}
             height="400px"
           />

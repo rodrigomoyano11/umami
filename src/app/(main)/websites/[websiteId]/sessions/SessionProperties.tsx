@@ -14,6 +14,7 @@ import { PropertyFilterBar } from '@/components/property-data/PropertyFilterBar'
 import { PropertyFilterButton } from '@/components/property-data/PropertyFilterButton';
 import { PropertyNumericChart } from '@/components/property-data/PropertyNumericChart';
 import { DATA_TYPE } from '@/lib/constants';
+import { propertyTypes } from '@/lib/property-format';
 import type { PropertyFilter } from '@/lib/types';
 import { SessionDataPivotTable } from '../session-data/SessionDataPivotTable';
 import { SessionPropertyChart } from '../session-data/SessionPropertyChart';
@@ -54,10 +55,7 @@ export function SessionProperties({ websiteId }: { websiteId: string }) {
       return true;
     });
   }, [scopedData]);
-  const scopedPropertyKeys = useMemo(
-    () => scopedProperties.map((field: { propertyName: string }) => field.propertyName),
-    [scopedProperties],
-  );
+  const types = useMemo(() => propertyTypes(scopedData ?? []), [scopedData]);
 
   return (
     <LoadingPanel
@@ -161,7 +159,7 @@ export function SessionProperties({ websiteId }: { websiteId: string }) {
             <SessionDataPivotTable
               websiteId={websiteId}
               propertyName={propertyName}
-              propertyKeys={scopedPropertyKeys}
+              types={types}
               propertyFilters={propertyFilters}
             />
           </Panel>

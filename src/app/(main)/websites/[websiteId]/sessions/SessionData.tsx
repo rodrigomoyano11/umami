@@ -4,7 +4,7 @@ import { Empty } from '@/components/common/Empty';
 import { LoadingPanel } from '@/components/common/LoadingPanel';
 import { useSessionDataQuery } from '@/components/hooks';
 import { DATA_TYPES } from '@/lib/constants';
-import { getDisplayValue } from '@/lib/data';
+import { formatStoredProperty } from '@/lib/property-format';
 
 export function SessionData({ websiteId, sessionId }: { websiteId: string; sessionId: string }) {
   const { data, isLoading, error } = useSessionDataQuery(websiteId, sessionId);
@@ -18,7 +18,7 @@ export function SessionData({ websiteId, sessionId }: { websiteId: string; sessi
             <Column key={row.dataKey}>
               <Label>{row.dataKey}</Label>
               <Row alignItems="center" gap>
-                <Text>{getDisplayValue(row)}</Text>
+                <Text>{formatStoredProperty(row)}</Text>
                 <Badge variant="gray" dot={false}>
                   {DATA_TYPES[row.dataType]}
                 </Badge>
