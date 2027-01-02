@@ -10,8 +10,7 @@ import {
   useMessages,
   useSearchConsoleQuery,
 } from '@/components/hooks';
-import { useReducedMotion } from '@/components/hooks/useReducedMotion';
-import { AnimatedNumber } from '@/components/metrics/AnimatedNumber';
+import { ReportNumber } from '@/components/metrics/ReportNumber';
 import { toAlpha2 } from '@/lib/country-codes';
 
 export interface SearchConsoleTableProps {
@@ -32,7 +31,6 @@ export function SearchConsoleTable({
   includePreliminary,
 }: SearchConsoleTableProps) {
   const t = useTranslations('searchConsole');
-  const animate = !useReducedMotion();
   const { data, isLoading, error } = useSearchConsoleQuery({
     websiteId,
     startDate,
@@ -43,7 +41,7 @@ export function SearchConsoleTable({
   });
 
   return (
-    <LoadingPanel data={data} isLoading={isLoading} error={error} minHeight="300px" keepLayout>
+    <LoadingPanel data={data} isLoading={isLoading} error={error} minHeight="300px">
       {data?.rows?.length === 0 && <Empty />}
       {data?.rows?.length > 0 && (
         <DataTable data={data.rows}>
@@ -53,29 +51,19 @@ export function SearchConsoleTable({
             {(row: SearchConsoleRow) => <DimensionLabel dimension={dimension} value={row.key} />}
           </DataColumn>
           <DataColumn id="clicks" label={t('clicks')} align="end" width="90px">
-            {(row: SearchConsoleRow) => <AnimatedNumber value={row.clicks} animate={animate} />}
+            {(row: SearchConsoleRow) => <ReportNumber value={row.clicks} />}
           </DataColumn>
           <DataColumn id="impressions" label={t('impressions')} align="end" width="110px">
-            {(row: SearchConsoleRow) => (
-              <AnimatedNumber value={row.impressions} animate={animate} />
-            )}
+            {(row: SearchConsoleRow) => <ReportNumber value={row.impressions} />}
           </DataColumn>
           <DataColumn id="ctr" label={t('ctr')} align="end" width="80px">
             {(row: SearchConsoleRow) => (
-              <AnimatedNumber
-                value={row.ctr}
-                animate={animate}
-                formatValue={value => `${(value * 100).toFixed(1)}%`}
-              />
+              <ReportNumber value={row.ctr} formatValue={value => `${(value * 100).toFixed(1)}%`} />
             )}
           </DataColumn>
           <DataColumn id="position" label={t('position')} align="end" width="90px">
             {(row: SearchConsoleRow) => (
-              <AnimatedNumber
-                value={row.position}
-                animate={animate}
-                formatValue={value => value.toFixed(1)}
-              />
+              <ReportNumber value={row.position} formatValue={value => value.toFixed(1)} />
             )}
           </DataColumn>
         </DataTable>

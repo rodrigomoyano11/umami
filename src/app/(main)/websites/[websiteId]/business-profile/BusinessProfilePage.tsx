@@ -7,10 +7,10 @@ import {
   DataTable,
   Heading,
   Row,
-  Tab,
-  TabList,
-  TabPanel,
   Tabs,
+  TabsList,
+  TabsPanel,
+  TabsTab,
   Text,
 } from '@umami/react-zen';
 import { format } from 'date-fns';
@@ -19,13 +19,12 @@ import { useId, useState } from 'react';
 import { LoadingPanel } from '@/components/common/LoadingPanel';
 import { Panel } from '@/components/common/Panel';
 import { useApi, useLocale, useNavigation, useTimezone } from '@/components/hooks';
-import { useReducedMotion } from '@/components/hooks/useReducedMotion';
 import { ChevronDown } from '@/components/icons';
 import { DateFilter } from '@/components/input/DateFilter';
 import { DateRangeNavigation } from '@/components/input/DateRangeNavigation';
-import { AnimatedNumber } from '@/components/metrics/AnimatedNumber';
 import { MetricCard } from '@/components/metrics/MetricCard';
 import { MetricsBar } from '@/components/metrics/MetricsBar';
+import { ReportNumber } from '@/components/metrics/ReportNumber';
 import type {
   BusinessProfileMetrics,
   BusinessProfileReport,
@@ -61,7 +60,7 @@ export function BusinessProfilePage({ websiteId }: { websiteId: string }) {
         <Panel>
           <Text role="status">{t('loadFailed')}</Text>
           <div>
-            <Button onPress={() => void profile.refetch()}>{t('retry')}</Button>
+            <Button onClick={() => void profile.refetch()}>{t('retry')}</Button>
           </div>
         </Panel>
       ) : profile.isLoading || profile.data?.liveConfigured ? (
@@ -150,7 +149,6 @@ function LiveBusinessProfile({
         )}
         <DateFilter
           className={styles.livePeriod}
-          buttonProps={{ 'aria-label': t('period') }}
           value={offset ? getDateRangeValue(period.startDate, period.endDate) : period.value}
           renderDate={offset !== 0}
           showAllTime={false}
@@ -162,7 +160,7 @@ function LiveBusinessProfile({
           <Panel>
             <Text>{report ? t('liveRefreshFailed') : t('liveUnavailable')}</Text>
             <div>
-              <Button onPress={() => void live.refetch()}>{t('retry')}</Button>
+              <Button onClick={() => void live.refetch()}>{t('retry')}</Button>
             </div>
           </Panel>
         )}
@@ -268,7 +266,7 @@ function ProfileReport({
         </Panel>
       ) : (
         <>
-          <LoadingPanel isLoading={loading} keepLayout>
+          <LoadingPanel isLoading={loading}>
             <div className={styles.actions}>
               <div className={styles.metricLayout}>
                 <MetricsBar columns="var(--profile-action-columns)">
@@ -282,12 +280,11 @@ function ProfileReport({
                         key={metric}
                         label={t(metric)}
                         value={current}
-                        unavailableLabel={t('notAvailable')}
-                        formatValue={value => intl.number(Math.round(value))}
-                        wrapLabel
+                        formatValue={value =>
+                          current === null ? t('notAvailable') : intl.number(Math.round(value))
+                        }
                         change={delta}
                         showChange={delta !== undefined}
-                        reserveComparisonSpace={live}
                       />
                     );
                   })}
@@ -295,7 +292,7 @@ function ProfileReport({
               </div>
             </div>
           </LoadingPanel>
-          <LoadingPanel isLoading={loading} keepLayout>
+          <LoadingPanel isLoading={loading}>
             <ProfileVisibility metrics={report?.metrics} />
           </LoadingPanel>
         </>
@@ -335,7 +332,6 @@ type VisibilityRow = {
 function ProfileVisibility({ metrics }: Partial<Pick<BusinessProfileReport, 'metrics'>>) {
   const t = useTranslations('businessProfile');
   const intl = useFormatter();
-  const animate = !useReducedMotion();
   const rows: VisibilityRow[] = [
     {
       id: 'search',
@@ -354,24 +350,20 @@ function ProfileVisibility({ metrics }: Partial<Pick<BusinessProfileReport, 'met
     value === null ? (
       t('notAvailable')
     ) : (
-      <AnimatedNumber
-        value={value}
-        animate={animate}
-        formatValue={n => intl.number(Math.round(n))}
-      />
+      <ReportNumber value={value} formatValue={n => intl.number(Math.round(n))} />
     );
 
   return (
     <Panel>
-      <Tabs>
+      <Tabs defaultValue="total">
         <Heading as="h3" size="lg">
           {t('visibility')}
         </Heading>
-        <TabList aria-label={t('visibility')}>
-          <Tab id="total">{t('totalViews')}</Tab>
-          <Tab id="device">{t('viewsByDevice')}</Tab>
-        </TabList>
-        <TabPanel id="total">
+        <TabsList aria-label={t('visibility')}>
+          <TabsTab value="total">{t('totalViews')}</TabsTab>
+          <TabsTab value="device">{t('viewsByDevice')}</TabsTab>
+        </TabsList>
+        <TabsPanel value="total">
           <DataTable data={rows} aria-label={t('totalViews')}>
             <DataColumn id="label" label={t('surface')} width="minmax(0, 1fr)" />
             <DataColumn id="total" label={t('totalViews')} align="end" width="minmax(0, 1fr)">
@@ -380,8 +372,8 @@ function ProfileVisibility({ metrics }: Partial<Pick<BusinessProfileReport, 'met
               }
             </DataColumn>
           </DataTable>
-        </TabPanel>
-        <TabPanel id="device">
+        </TabsPanel>
+        <TabsPanel value="device">
           <DataTable data={rows} aria-label={t('viewsByDevice')}>
             <DataColumn id="label" label={t('surface')} width="minmax(0, 1.5fr)" />
             <DataColumn id="mobile" label={t('mobile')} align="end" width="minmax(0, 1fr)">
@@ -391,7 +383,7 @@ function ProfileVisibility({ metrics }: Partial<Pick<BusinessProfileReport, 'met
               {({ desktop }: VisibilityRow) => formatCount(desktop)}
             </DataColumn>
           </DataTable>
-        </TabPanel>
+        </TabsPanel>
       </Tabs>
     </Panel>
   );

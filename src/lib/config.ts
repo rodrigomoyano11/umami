@@ -8,6 +8,8 @@ export type Config = {
   privateMode: boolean;
   searchConsoleWebsiteId?: string;
   sessionDeletionEnabled: boolean;
+  settingsEnabled: boolean;
+  settingsOverride: boolean;
   telemetryDisabled: boolean;
   trackerScriptName?: string;
   updatesDisabled: boolean;
@@ -18,14 +20,19 @@ export type Config = {
  * Must be called at request time (not build time) so Docker/runtime env is honored.
  */
 export function getConfig(): Config {
+  const cloudMode = !!process.env.CLOUD_MODE;
+  const settingsOverride = ['1', 'true'].includes(process.env.ENABLE_SETTINGS);
+
   return {
-    cloudMode: !!process.env.CLOUD_MODE,
+    cloudMode,
     faviconUrl: process.env.FAVICON_URL,
     linksUrl: process.env.LINKS_URL,
     pixelsUrl: process.env.PIXELS_URL,
     privateMode: !!process.env.PRIVATE_MODE,
     searchConsoleWebsiteId: process.env.GOOGLE_SEARCH_CONSOLE_WEBSITE_ID?.trim(),
     sessionDeletionEnabled: isRelationalOnly(),
+    settingsEnabled: !cloudMode || settingsOverride,
+    settingsOverride,
     telemetryDisabled: !!process.env.DISABLE_TELEMETRY,
     trackerScriptName: process.env.TRACKER_SCRIPT_NAME,
     updatesDisabled: !!process.env.DISABLE_UPDATES,

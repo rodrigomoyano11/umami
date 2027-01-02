@@ -1,11 +1,8 @@
-import { Column, Row, StatusLight, Text, useTheme } from '@umami/react-zen';
-import type { ChartData, ChartOptions } from 'chart.js';
+import { Column, Row, StatusLight, Text } from '@umami/react-zen';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useCallback, useId, useMemo } from 'react';
-import { Chart } from '@/components/charts/Chart';
 import type { SearchConsoleData } from '@/components/hooks';
-import { useReducedMotion } from '@/components/hooks/useReducedMotion';
-import { getThemeColors } from '@/lib/colors';
+import { useThemeColors } from '@/components/hooks';
 import styles from './SearchConsoleHourlyChart.module.css';
 
 const HOUR = 60 * 60 * 1000;
@@ -19,11 +16,10 @@ export function SearchConsoleHourlyChart({
 }) {
   const t = useTranslations('searchConsole');
   const intl = useFormatter();
-  const { theme } = useTheme();
-  const reducedMotion = useReducedMotion();
+  const { theme, colors } = useThemeColors();
   const captionId = useId();
   const statusId = useId();
-  const { colors } = useMemo(() => getThemeColors(theme), [theme]);
+
   const axisColor = theme === 'dark' ? '#a3a3a3' : '#525252';
   const cutoff = Date.parse(data.firstIncompleteHour ?? '');
   const hasHourStatus = Number.isFinite(cutoff);
@@ -68,26 +64,6 @@ export function SearchConsoleHourlyChart({
     ],
     [axisColor, colors, t],
   );
-  const chartData: ChartData<'line', { x: number; y: number | null }[]> = useMemo(
-    () => ({
-      datasets: series.map(({ key, label, color }) => ({
-        label,
-        data: plotHours.map(hour => ({ x: hour.time, y: hour[key] })),
-        borderColor: color,
-        backgroundColor: color,
-        borderWidth: 2,
-        pointRadius: plotHours.map(({ provisional }) => (provisional ? 4 : 3)),
-        pointStyle: plotHours.map(({ provisional }) => (provisional ? 'rectRot' : 'circle')),
-        pointHitRadius: 8,
-        spanGaps: false,
-        segment: {
-          borderDash: ({ p1DataIndex }) =>
-            plotHours[p1DataIndex]?.provisional ? [5, 4] : undefined,
-        },
-      })),
-    }),
-    [plotHours, series],
-  );
   const formatHour = useCallback(
     (time: number) =>
       intl.dateTime(time, {
@@ -100,75 +76,92 @@ export function SearchConsoleHourlyChart({
       }),
     [intl, timezone],
   );
-  const chartOptions: ChartOptions = useMemo(() => {
-    const padding = hours.length === 1 ? HOUR : 0;
-
-    return {
-      interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            title: items => {
-              const hour = plotHours[items[0]?.dataIndex];
-
-              if (!hour) return '';
-
-              const time = formatHour(hour.time);
-
-              return hour.provisional ? `${time} · ${t('provisionalHour')}` : time;
-            },
-          },
-        },
-      },
-      scales: {
-        x: {
-          type: 'linear',
-          min: hours.length ? hours[0].time - padding : undefined,
-          max: hours.length ? hours.at(-1).time + padding : undefined,
-          offset: true,
-          grid: { display: false },
-          border: { color: colors.chart.line },
-          ticks: {
-            stepSize: HOUR,
-            maxTicksLimit: 8,
-            maxRotation: 0,
-            color: axisColor,
-            callback: time =>
-              intl.dateTime(Number(time), {
-                timeZone: timezone,
-                hour: 'numeric',
-                minute: '2-digit',
-              }),
-          },
-        },
-        y: {
-          beginAtZero: true,
-          grid: { color: colors.chart.line },
-          border: { color: colors.chart.line },
-          ticks: { precision: 0, color: axisColor },
-        },
-      },
-    };
-  }, [axisColor, colors, formatHour, hours, intl, plotHours, t, timezone]);
-
+  const max = Math.max(1, ...hours.flatMap(hour => [hour.clicks, hour.impressions]));
+  const first = hours[0]?.time ?? 0;
+  const duration = (hours.at(-1)?.time ?? first) - first;
+  const x = (time: number) => (duration ? 55 + (660 * (time - first)) / duration : 385);
+  const y = (value: number) => 220 - (200 * value) / max;
   return (
     <Column gap="4">
       <Column gap={hasHourStatus ? undefined : '2'}>
         <div id={statusId} role="status">
           {!hasHourStatus && <Text size="sm">{t('hourlyStatusNotReportedNotice')}</Text>}
         </div>
-        <Chart
+        <svg
+          viewBox="0 0 740 260"
+          width="100%"
+          className={styles.plot}
           role="img"
           aria-label={t('hourlyChartLabel')}
           aria-describedby={chartDescriptionId}
-          type="line"
-          chartData={chartData}
-          chartOptions={chartOptions}
-          animationDuration={reducedMotion ? 0 : undefined}
-          showLegend={false}
-          className={styles.plot}
-        />
+        >
+          {[0, Math.round(max / 2), max]
+            .filter((v, i, a) => a.indexOf(v) === i)
+            .map(v => (
+              <g key={v}>
+                <line x1={55} x2={715} y1={y(v)} y2={y(v)} stroke="currentColor" opacity={0.15} />
+                <text x={47} y={y(v) + 5} fill="currentColor" textAnchor="end">
+                  {intl.number(v)}
+                </text>
+              </g>
+            ))}
+          {hours
+            .filter((_, i) => i % 4 === 0)
+            .map(hour => (
+              <text
+                key={hour.time}
+                x={x(hour.time)}
+                y={249}
+                fill="currentColor"
+                textAnchor="middle"
+              >
+                {intl.dateTime(hour.time, {
+                  timeZone: timezone,
+                  hour: 'numeric',
+                  minute: '2-digit',
+                })}
+              </text>
+            ))}
+          {series.map(({ key, label, color }) => (
+            <g key={key} fill={color}>
+              {plotHours.map((hour, i) => {
+                const previous = plotHours[i - 1];
+                if (hour[key] == null) return null;
+                const px = x(hour.time),
+                  py = y(hour[key]);
+                return (
+                  <g key={hour.time}>
+                    {previous?.[key] != null && (
+                      <line
+                        x1={x(previous.time)}
+                        y1={y(previous[key])}
+                        x2={px}
+                        y2={py}
+                        stroke={color}
+                        strokeWidth={2}
+                        strokeDasharray={hour.provisional ? '5 4' : undefined}
+                      />
+                    )}
+                    <title>
+                      {formatHour(hour.time)} · {label} {intl.number(hour[key])}
+                    </title>
+                    {hour.provisional ? (
+                      <rect
+                        x={px - 4}
+                        y={py - 4}
+                        width={8}
+                        height={8}
+                        transform={`rotate(45 ${px} ${py})`}
+                      />
+                    ) : (
+                      <circle cx={px} cy={py} r={3} />
+                    )}
+                  </g>
+                );
+              })}
+            </g>
+          ))}
+        </svg>
       </Column>
       <Row gap="4" wrap="wrap" justifyContent="center" alignItems="center">
         {series.map(({ key, label, color }) => (

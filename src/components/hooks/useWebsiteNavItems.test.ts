@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { DATE_RANGE_CONFIG } from '@/lib/constants';
-import { removeItem, setItem } from '@/lib/storage';
+import { removeUserConfig, setUserConfig } from '@/store/user-config';
 import { useWebsiteNavItems } from './useWebsiteNavItems';
 
 const { websiteId, navigation } = vi.hoisted(() => ({
@@ -36,7 +36,7 @@ function getReportLink(from: string, to: string, search: string) {
   return new URL(item.path, 'https://analytics.example.com');
 }
 
-afterEach(() => removeItem(DATE_RANGE_CONFIG));
+afterEach(() => removeUserConfig(DATE_RANGE_CONFIG));
 
 describe('Navigation between Google reports', () => {
   test.each([
@@ -50,7 +50,7 @@ describe('Navigation between Google reports', () => {
   });
 
   test('uses the period shown by Searches when its URL has no date', () => {
-    setItem(DATE_RANGE_CONFIG, '7day');
+    setUserConfig(DATE_RANGE_CONFIG, '7day');
     const url = getReportLink('search-console', 'business-profile', 'offset=-1');
 
     expect(url.searchParams.get('date')).toBe('7day');

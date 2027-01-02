@@ -5,10 +5,10 @@ import {
   Heading,
   Loading,
   Row,
-  Tab,
-  TabList,
-  TabPanel,
   Tabs,
+  TabsList,
+  TabsPanel,
+  TabsTab,
   Text,
 } from '@umami/react-zen';
 import { format, parseISO } from 'date-fns';
@@ -72,10 +72,7 @@ function UpgradePlaceholder() {
         title={tm(messages.upgradeRequired, { plan: 'Pro' })}
         description={t('description')}
       >
-        <Button
-          variant="primary"
-          onPress={() => window.open(`${process.env.cloudUrl}/settings/billing`, '_blank')}
-        >
+        <Button onClick={() => window.open(`${process.env.cloudUrl}/settings/billing`, '_blank')}>
           {tm(labels.upgrade)}
         </Button>
       </EmptyPlaceholder>
@@ -247,16 +244,10 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
         (!todayIsEmpty && (
           <>
             {(!includePreliminary || todayData?.rows.length !== 0) && (
-              <LoadingPanel
-                data={daily.data}
-                isLoading={loadingMetrics}
-                error={daily.error}
-                keepLayout
-              >
+              <LoadingPanel data={daily.data} isLoading={loadingMetrics} error={daily.error}>
                 <SearchConsoleMetrics
                   rows={loadingMetrics ? undefined : daily.data?.rows}
                   previousRows={previousRows?.length ? previousRows : undefined}
-                  reserveComparisonSpace={!includePreliminary && !isAllTime && !config?.cloudMode}
                 />
               </LoadingPanel>
             )}
@@ -291,37 +282,37 @@ function SearchConsoleReport({ websiteId }: { websiteId: string }) {
             )}
             <GridRow layout="two">
               <Panel>
-                <Tabs>
+                <Tabs defaultValue="query">
                   <Heading as="h3" size="2xl">
                     {t('queryBreakdown')}
                   </Heading>
-                  <TabList>
-                    <Tab id="query">{t('queries')}</Tab>
-                    <Tab id="page">{t('pages')}</Tab>
-                  </TabList>
-                  <TabPanel id="query">
+                  <TabsList>
+                    <TabsTab value="query">{t('queries')}</TabsTab>
+                    <TabsTab value="page">{t('pages')}</TabsTab>
+                  </TabsList>
+                  <TabsPanel value="query">
                     <SearchConsoleTable websiteId={websiteId} {...range} dimension="query" />
-                  </TabPanel>
-                  <TabPanel id="page">
+                  </TabsPanel>
+                  <TabsPanel value="page">
                     <SearchConsoleTable websiteId={websiteId} {...range} dimension="page" />
-                  </TabPanel>
+                  </TabsPanel>
                 </Tabs>
               </Panel>
               <Panel>
-                <Tabs>
+                <Tabs defaultValue="country">
                   <Heading as="h3" size="2xl">
                     {tm(labels.audience)}
                   </Heading>
-                  <TabList>
-                    <Tab id="country">{t('countries')}</Tab>
-                    <Tab id="device">{t('devices')}</Tab>
-                  </TabList>
-                  <TabPanel id="country">
+                  <TabsList>
+                    <TabsTab value="country">{t('countries')}</TabsTab>
+                    <TabsTab value="device">{t('devices')}</TabsTab>
+                  </TabsList>
+                  <TabsPanel value="country">
                     <SearchConsoleTable websiteId={websiteId} {...range} dimension="country" />
-                  </TabPanel>
-                  <TabPanel id="device">
+                  </TabsPanel>
+                  <TabsPanel value="device">
                     <SearchConsoleTable websiteId={websiteId} {...range} dimension="device" />
-                  </TabPanel>
+                  </TabsPanel>
                 </Tabs>
               </Panel>
             </GridRow>
@@ -367,11 +358,9 @@ function summarizeMetrics(rows: SearchConsoleRow[]) {
 function SearchConsoleMetrics({
   rows = [],
   previousRows,
-  reserveComparisonSpace,
 }: {
   rows?: SearchConsoleRow[];
   previousRows?: SearchConsoleRow[];
-  reserveComparisonSpace: boolean;
 }) {
   const t = useTranslations('searchConsole');
   const current = summarizeMetrics(rows);
@@ -402,7 +391,6 @@ function SearchConsoleMetrics({
             formatValue={formatValue}
             change={change}
             showChange={change !== undefined}
-            reserveComparisonSpace={reserveComparisonSpace}
             reverseColors={key === 'position'}
           />
         );
@@ -441,7 +429,7 @@ function SearchConsolePlaceholder({ problem }: { problem: SetupProblem }) {
         description={t(cloudMode ? `${problem}Description` : 'selfHostedConnectionDescription')}
       >
         {cloudMode && (
-          <Button variant="primary" onPress={() => window.open(INTEGRATIONS_URL, '_blank')}>
+          <Button onClick={() => window.open(INTEGRATIONS_URL, '_blank')}>
             {t('manageIntegrations')}
           </Button>
         )}

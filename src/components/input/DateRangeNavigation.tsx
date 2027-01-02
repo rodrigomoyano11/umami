@@ -15,7 +15,7 @@ export function DateRangeNavigation({
     <Row gap="1">
       <Button
         aria-label={t(labels.previousPeriod)}
-        onPress={() => onIncrement(-1)}
+        onClick={() => onIncrement(-1)}
         variant="outline"
       >
         <Icon rotate={180} aria-hidden="true">
@@ -24,9 +24,9 @@ export function DateRangeNavigation({
       </Button>
       <Button
         aria-label={t(labels.nextPeriod)}
-        onPress={() => onIncrement(1)}
+        onClick={() => onIncrement(1)}
         variant="outline"
-        isDisabled={disableForward}
+        disabled={disableForward}
       >
         <Icon aria-hidden="true">
           <ChevronRight />

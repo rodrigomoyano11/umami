@@ -1,7 +1,8 @@
-import { Column, type ColumnProps, Loading } from '@umami/react-zen';
+import { Column, type ColumnProps } from '@umami/react-zen';
 import type { ReactNode } from 'react';
 import { Empty } from '@/components/common/Empty';
 import { ErrorMessage } from '@/components/common/ErrorMessage';
+import { TextSkeleton } from '@/components/common/LoadingSkeletons';
 
 export interface LoadingPanelProps extends ColumnProps {
   data?: any;
@@ -9,9 +10,8 @@ export interface LoadingPanelProps extends ColumnProps {
   isEmpty?: boolean;
   isLoading?: boolean;
   isFetching?: boolean;
-  keepLayout?: boolean;
-  loadingIcon?: 'dots' | 'spinner';
-  loadingPlacement?: 'center' | 'absolute' | 'inline';
+  /** Placeholder shown while loading. Pass one shaped like the content; defaults to lines of text. */
+  renderLoading?: () => ReactNode;
   renderEmpty?: () => ReactNode;
   children: ReactNode;
 }
@@ -22,31 +22,17 @@ export function LoadingPanel({
   isEmpty,
   isLoading,
   isFetching,
-  keepLayout = false,
-  loadingIcon = 'dots',
-  loadingPlacement = 'absolute',
+  renderLoading = () => <TextSkeleton />,
   renderEmpty = () => <Empty />,
   children,
   ...props
 }: LoadingPanelProps): ReactNode {
   const empty = isEmpty ?? checkEmpty(data);
-  const busy = isLoading || isFetching;
 
-  if (keepLayout && (busy || (!error && !empty))) {
-    return (
-      <Column position="relative" width="100%" {...props} aria-busy={busy || undefined}>
-        <div inert={busy} style={busy ? { visibility: 'hidden' } : undefined}>
-          {children}
-        </div>
-        {busy && <Loading icon={loadingIcon} placement={loadingPlacement} />}
-      </Column>
-    );
-  }
-
-  if (busy) {
+  if (isLoading || isFetching) {
     return (
       <Column position="relative" height="100%" width="100%" {...props}>
-        <Loading icon={loadingIcon} placement={loadingPlacement} />
+        {renderLoading()}
       </Column>
     );
   }
@@ -58,7 +44,11 @@ export function LoadingPanel({
 
   // Show empty state (once loaded)
   if (!error && !isLoading && !isFetching && empty) {
-    return renderEmpty();
+    return (
+      <Column position="relative" height="100%" width="100%" flexGrow={1} {...props}>
+        {renderEmpty()}
+      </Column>
+    );
   }
 
   // Show main content when data exists
